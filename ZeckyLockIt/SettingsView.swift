@@ -85,11 +85,11 @@ struct SettingsView: View {
 
     /// Settings is a calm list; each topic opens its own page.
     enum Page: Hashable {
-        case security, keys, timeLock, phrase, viewKey, addressBook, business, display, network, goMax, how, about
+        case security, keys, timeLock, phrase, viewKey, yubiKey, addressBook, business, display, network, goMax, how, about
         /// Where Back leads: the Security pages go back to Security.
         var parent: Page? {
             switch self {
-            case .keys, .timeLock, .phrase, .viewKey: return .security
+            case .keys, .timeLock, .phrase, .viewKey, .yubiKey: return .security
             default: return nil
             }
         }
@@ -103,6 +103,7 @@ struct SettingsView: View {
             case nil: overview
             case .security?: pageBody { securityPage }
             case .viewKey?: pageBody { viewKeyPage }
+            case .yubiKey?: pageBody { YubiKeyPinCard() }
             case .keys?: pageBody { keysPage }
             case .timeLock?: pageBody { timeLockPage }
             case .phrase?: pageBody { phrasePage }
@@ -181,6 +182,7 @@ struct SettingsView: View {
             row(.timeLock, "Time lock", "clock", TimeLock.isOn ? TimeLock.label(TimeLock.hours) : "Off")
             row(.phrase, "Recovery phrase", "doc.text.magnifyingglass", WalletVault.kind == .secureEnclave ? "Sealed in the Secure Enclave" : "In the Keychain")
             row(.viewKey, "Viewing key", "eye", "View")
+            row(.yubiKey, "YubiKey for the 25th word", "key.horizontal", "PIN")
         }
         cameraCard
         eraseCard
@@ -932,6 +934,7 @@ struct SettingsView: View {
         case .phrase?: return "Recovery phrase"
         case .security?: return "Security"
         case .viewKey?: return "Viewing key"
+        case .yubiKey?: return "YubiKey"
         case .addressBook?: return "Address book"
         case .business?: return "Business"
         case .display?: return "Display"
@@ -957,6 +960,7 @@ struct SettingsView: View {
         case .phrase?: return "Your 24 words, sealed on this Mac."
         case .security?: return "The keys, the time lock, your words."
         case .viewKey?: return "Read-only access to a wallet."
+        case .yubiKey?: return "A PIN on the key, before it can hold a 25th word."
         case .addressBook?: return "Addresses you send to often, picked by name."
         case .business?: return "For a shop or a business: watch a wallet, share a viewing key, export payments."
         case .display?: return "How Lock it looks on this Mac."
@@ -1473,5 +1477,116 @@ private struct NetworkCard: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Settings › Security › YubiKey: the key's PIN. The 25th word on a key is
+/// always behind this PIN (docs/passphrase.md). Lock it only sets a first
+/// PIN; it never changes or reads one. Off by default: nothing happens
+/// until you press a button.
+struct YubiKeyPinCard: View {
+    @State private var checking = false
+    @State private var state: KeyWordDevice.PinState?
+    @State private var problem: String?
+    @State private var pin = ""
+    @State private var again = ""
+    @State private var setting = false
+    @State private var done = false
+    @State private var showPin = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("The key's PIN", systemImage: "key.horizontal")
+                    .font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
+                    .labelStyle(GoldIconLabelStyle())
+                Text("A YubiKey only gives the 25th word with its PIN. Plug in one key, then check it.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                SecondaryButton(title: checking ? "Checking the key…" : "Check the YubiKey") { Task { await check() } }
+                    .frame(width: 220).disabled(checking || setting)
+                if let state { status(state) }
+                if let problem { Text(problem).font(Theme.text(12)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+            }
+            .card(padding: 16)
+            if let state, !state.hasPin { setPinCard(state) }
+        }
+    }
+
+    @ViewBuilder private func status(_ s: KeyWordDevice.PinState) -> some View {
+        if s.hasPin {
+            Text(done ? "The PIN is set." : "This key has a PIN.")
+                .font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.text)
+            if let left = s.triesLeft {
+                Text("\(left) wrong tries left before the key blocks its PIN.")
+                    .font(Theme.text(12)).foregroundStyle(left < 4 ? Theme.red : Theme.muted)
+            }
+        } else {
+            Text("This key has no PIN yet.").font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.text)
+        }
+    }
+
+    private func setPinCard(_ s: KeyWordDevice.PinState) -> some View {
+        let rule = KeyWordDevice.pinProblem(pin, again: again, minLength: s.minLength)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("Set a PIN", systemImage: "lock")
+                .font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
+                .labelStyle(GoldIconLabelStyle())
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Digits, letters or both: a longer PIN is safer.")
+                Text("Write the PIN down and keep it apart from your 24 words.")
+                Text("No one can show a forgotten PIN: not Lock it, not Yubico.")
+                Text("3 wrong tries in a row: unplug the key and plug it in again.")
+                Text("8 wrong tries in a row: the PIN is blocked. Only a reset helps, and a reset wipes the key's logins, including the copy of your 25th word.")
+            }
+            .font(Theme.text(12)).foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                pinField("PIN: at least \(s.minLength) digits or letters", text: $pin)
+                Button { showPin.toggle() } label: {
+                    Image(systemName: showPin ? "eye.slash" : "eye").foregroundStyle(Theme.gold)
+                }
+                .buttonStyle(.plain)
+                .help(showPin ? "Hide the PIN" : "Show the PIN")
+            }
+            pinField("The same PIN again", text: $again)
+            if !pin.isEmpty, !again.isEmpty, let rule {
+                Text(rule).font(Theme.text(12)).foregroundStyle(Theme.red)
+            }
+            PrimaryButton(title: setting ? "Setting the PIN…" : "Set the PIN", enabled: rule == nil && !setting) { Task { await setPin() } }
+                .frame(width: 220)
+        }
+        .card(padding: 16)
+    }
+
+    /// Hidden by default; the eye shows both fields, to avoid typing mistakes.
+    @ViewBuilder private func pinField(_ title: String, text: Binding<String>) -> some View {
+        Group {
+            if showPin {
+                TextField(title, text: text).autocorrectionDisabled().font(.system(size: 14, design: .monospaced))
+            } else {
+                SecureField(title, text: text)
+            }
+        }
+        .textFieldStyle(.roundedBorder).frame(width: 300)
+    }
+
+    private func check() async {
+        checking = true; problem = nil; done = false
+        defer { checking = false }
+        do { state = try await KeyWordDevice.pinState() }
+        catch { state = nil; problem = String(describing: error) }
+    }
+
+    private func setPin() async {
+        guard KeyWordDevice.pinProblem(pin, again: again, minLength: state?.minLength ?? 4) == nil else { return }
+        setting = true; problem = nil
+        defer { setting = false }
+        do {
+            try await KeyWordDevice.setFirstPin(pin)
+            pin = ""; again = ""; showPin = false
+            state = try await KeyWordDevice.pinState()
+            done = true
+        } catch { problem = String(describing: error) }
     }
 }

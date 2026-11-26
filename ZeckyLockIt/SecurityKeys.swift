@@ -772,6 +772,54 @@ enum KeyWordDevice {
         guard r == FIDO_OK else { throw fail("Setting the PIN", r) }
     }
 
+    /// What Settings shows about the key's PIN. No secrets.
+    struct PinState: Equatable {
+        var hasPin: Bool
+        /// Wrong tries left before the key blocks its PIN (8 when unused).
+        var triesLeft: Int?
+        /// The shortest PIN this key accepts (4 on a YubiKey 5, 6 on FIPS keys).
+        var minLength: Int
+    }
+
+    static func pinState() async throws -> PinState {
+        try await withKey { dev in
+            let has = fido_dev_has_pin(dev)
+            var tries: Int32 = 0
+            let left: Int? = has && fido_dev_get_retry_count(dev, &tries) == FIDO_OK ? Int(tries) : nil
+            var minLength = 4
+            if let info = fido_cbor_info_new() {
+                var ref: OpaquePointer? = info
+                defer { fido_cbor_info_free(&ref) }
+                if fido_dev_get_cbor_info(dev, info) == FIDO_OK {
+                    let m = fido_cbor_info_minpinlen(info)
+                    if m >= 4 && m <= 63 { minLength = Int(m) }
+                }
+            }
+            return PinState(hasPin: has, triesLeft: left, minLength: minLength)
+        }
+    }
+
+    /// The rules a new key PIN must meet, in plain words (nil: fine).
+    /// FIDO2: at least `minLength` characters, at most 63 bytes.
+    static func pinProblem(_ pin: String, again: String, minLength: Int = 4) -> String? {
+        if pin.isEmpty { return "Type a PIN." }
+        if pin.count < minLength { return "At least \(minLength) digits or letters." }
+        if pin.utf8.count > 63 { return "At most 63 characters." }
+        if pin.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) {
+            return "The PIN has an invisible character."
+        }
+        if again != pin { return "The two PINs are not the same." }
+        return nil
+    }
+
+    /// Sets the first PIN on a key that has none. Never changes an existing PIN.
+    static func setFirstPin(_ pin: String) async throws {
+        try await withKey { dev in
+            guard !fido_dev_has_pin(dev) else { throw Failure(description: "This key already has a PIN. Nothing was changed.") }
+            try setPin(dev, pin)
+        }
+    }
+
     private static func randomBytes(_ n: Int) throws -> [UInt8] { try Entropy.secure(n) }
 
     /// One credential for zecky.app on this key, always behind the PIN

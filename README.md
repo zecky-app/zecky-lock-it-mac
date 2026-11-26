@@ -91,7 +91,11 @@ reproducible:
    in [docs/NODE_UPDATES.md](docs/NODE_UPDATES.md), then
    `scripts/gomax-helpers.sh`. Without them the app builds and says it has no
    node inside.
-5. Your own Apple development team:
+5. libfido2 for YubiKeys (the 25th word): `scripts/build-fido.sh` builds
+   libfido2, libcbor and OpenSSL from pinned versions (needs `cmake` and
+   `pkgconf`). Every Xcode build checks the result against
+   `FIDO/lib.sha256`.
+6. Your own Apple development team:
 
    ```
    xcodebuild test -scheme ZeckyLockIt -destination 'platform=macOS' DEVELOPMENT_TEAM=<your team>

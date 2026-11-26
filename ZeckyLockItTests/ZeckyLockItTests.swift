@@ -2166,6 +2166,20 @@ final class CodeIdentityTests: XCTestCase {
         XCTAssertNotEqual(try KeyWordFormat.wrap(word, keyResult: keyResult), try KeyWordFormat.wrap(word, keyResult: keyResult))
     }
 
+    /// The rules for a new YubiKey PIN (FIDO2: min length, at most 63 bytes).
+    func testYubiKeyPinRules() {
+        XCTAssertEqual(KeyWordDevice.pinProblem("", again: ""), "Type a PIN.")
+        XCTAssertEqual(KeyWordDevice.pinProblem("123", again: "123"), "At least 4 digits or letters.")
+        XCTAssertNil(KeyWordDevice.pinProblem("1234", again: "1234"))
+        XCTAssertEqual(KeyWordDevice.pinProblem("12345", again: "12345", minLength: 6), "At least 6 digits or letters.")
+        XCTAssertEqual(KeyWordDevice.pinProblem("1234", again: "1235"), "The two PINs are not the same.")
+        XCTAssertNil(KeyWordDevice.pinProblem(String(repeating: "a", count: 63), again: String(repeating: "a", count: 63)))
+        XCTAssertEqual(KeyWordDevice.pinProblem(String(repeating: "a", count: 64), again: String(repeating: "a", count: 64)), "At most 63 characters.")
+        // 32 × "é" is 32 characters but 64 bytes: too long for the key.
+        XCTAssertEqual(KeyWordDevice.pinProblem(String(repeating: "é", count: 32), again: String(repeating: "é", count: 32)), "At most 63 characters.")
+        XCTAssertEqual(KeyWordDevice.pinProblem("12\t34", again: "12\t34"), "The PIN has an invisible character.")
+    }
+
     /// The 25th word Lock it makes: 6 BIP39 words from 66 random bits.
     func testMadeTwentyFifthWord() throws {
         XCTAssertEqual(try KeyWordFormat.makeWord(random: Array(0..<9)), "abandon amount liar amount expire adjust")
