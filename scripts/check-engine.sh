@@ -46,3 +46,5 @@ P="$ROOT/ZeckyLockIt/SaplingParams"
 [ "$(sha "$P/sapling-output.params" 2>/dev/null)" = "2f0ebbcbb9bb0bcffe95a397e7eba89c29eb4dde6191c339db88570e3f3fb0e4" ] ||
     fail "the Sapling parameters are missing or do not match: run scripts/fetch-sapling-params.sh."
 echo "Zecky engine $ENGINE_TAG (${ENGINE_COMMIT:0:7}) checked."
+# The 25th word on a YubiKey: the FIDO libraries (scripts/build-fido.sh).
+bash "$ROOT/scripts/check-fido.sh"

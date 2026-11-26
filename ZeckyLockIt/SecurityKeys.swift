@@ -452,6 +452,64 @@ final class KeyRequest: NSObject, ASAuthorizationControllerDelegate, ASAuthoriza
 }
 
 #if DEBUG
+@_implementationOnly import CFido2
+
+/// The same read-only check, through libfido2 (debug builds only): proves
+/// the pinned library is linked and talks to the key from the sandbox.
+enum FidoLibProbe {
+    static func run() async -> String {
+        await withCheckedContinuation { c in
+            Thread { c.resume(returning: probe()) }.start()
+        }
+    }
+
+    private static func text(_ r: Int32) -> String { String(cString: fido_strerr(r)) }
+
+    private static func strings(_ p: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?, _ n: Int) -> [String] {
+        guard let p else { return [] }
+        return (0..<n).compactMap { p[$0].map { String(cString: $0) } }
+    }
+
+    private static func probe() -> String {
+        fido_init(0)
+        var lines = ["libfido2 (pinned 1.17.0)"]
+        guard let list = fido_dev_info_new(8) else { return "libfido2: no memory for the device list" }
+        var listRef: OpaquePointer? = list
+        defer { fido_dev_info_free(&listRef, 8) }
+        var found = 0
+        var r = fido_dev_info_manifest(list, 8, &found)
+        guard r == FIDO_OK, found > 0, let info = fido_dev_info_ptr(list, 0), let path = fido_dev_info_path(info) else {
+            return (lines + ["No FIDO key found (\(text(r)))."]).joined(separator: "\n")
+        }
+        if let product = fido_dev_info_product_string(info) { lines.append("Key: \(String(cString: product))") }
+        guard let dev = fido_dev_new() else { return "libfido2: no memory for the device" }
+        var devRef: OpaquePointer? = dev
+        defer { fido_dev_free(&devRef) }
+        r = fido_dev_open(dev, path)
+        guard r == FIDO_OK else { return (lines + ["Opening the key failed: \(text(r))"]).joined(separator: "\n") }
+        defer { fido_dev_close(dev) }
+        lines.append("Opening the key: OK")
+        guard let ci = fido_cbor_info_new() else { return "libfido2: no memory for the info" }
+        var ciRef: OpaquePointer? = ci
+        defer { fido_cbor_info_free(&ciRef) }
+        r = fido_dev_get_cbor_info(dev, ci)
+        guard r == FIDO_OK else { return (lines + ["GetInfo failed: \(text(r))"]).joined(separator: "\n") }
+        lines.append("Versions: " + strings(fido_cbor_info_versions_ptr(ci), fido_cbor_info_versions_len(ci)).joined(separator: ", "))
+        let ext = strings(fido_cbor_info_extensions_ptr(ci), fido_cbor_info_extensions_len(ci))
+        lines.append("Extensions: " + ext.joined(separator: ", "))
+        lines.append("hmac-secret: " + (ext.contains("hmac-secret") ? "yes" : "NO"))
+        lines.append("largeBlobKey: " + (ext.contains("largeBlobKey") ? "yes" : "NO"))
+        let names = strings(fido_cbor_info_options_name_ptr(ci), fido_cbor_info_options_len(ci))
+        if let values = fido_cbor_info_options_value_ptr(ci) {
+            lines.append("Options: " + names.enumerated().map { "\($0.element)=\(values[$0.offset])" }.joined(separator: ", "))
+        }
+        lines.append("Large blob storage: \(fido_cbor_info_maxlargeblob(ci)) bytes")
+        let fw = fido_cbor_info_fwversion(ci)
+        lines.append("Firmware: \(fw >> 16).\(fw >> 8 & 0xFF).\(fw & 0xFF)")
+        return lines.joined(separator: "\n")
+    }
+}
+
 // MARK: - FIDO key probe (debug builds only, read-only)
 
 /// Finds a FIDO key over USB and reads what it supports (CTAP2

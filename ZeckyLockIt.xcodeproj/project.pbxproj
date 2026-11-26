@@ -568,9 +568,22 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.2.0;
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/FIDO/lib/libfido2.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcbor.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcrypto.a",
+					"-lz",
+					"-framework",
+					IOKit,
+					"-framework",
+					CoreFoundation,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit;
 				PRODUCT_MODULE_NAME = ZeckyLockIt;
 				PRODUCT_NAME = "Zecky Lock it";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -599,9 +612,22 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 0.2.0;
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/FIDO/lib/libfido2.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcbor.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcrypto.a",
+					"-lz",
+					"-framework",
+					IOKit,
+					"-framework",
+					CoreFoundation,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit;
 				PRODUCT_MODULE_NAME = ZeckyLockIt;
 				PRODUCT_NAME = "Zecky Lock it";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -619,6 +645,8 @@
 				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zecky Lock it.app/Contents/MacOS/Zecky Lock it";
 			};
@@ -637,6 +665,8 @@
 				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zecky Lock it.app/Contents/MacOS/Zecky Lock it";
 			};

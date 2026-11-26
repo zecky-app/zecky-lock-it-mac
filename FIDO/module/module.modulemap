@@ -1,0 +1,6 @@
+// libfido2 for Swift: `import CFido2`. The headers and libraries are built by
+// scripts/build-fido.sh (FIDO/include, FIDO/lib), pinned in FIDO/lib.sha256.
+module CFido2 [system] {
+    header "../include/fido.h"
+    export *
+}

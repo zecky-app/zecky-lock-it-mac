@@ -833,6 +833,12 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
                 .disabled(probing)
+                Button(probing ? "Testing the YubiKey…" : "Test YubiKey with libfido2 (debug)") {
+                    probing = true
+                    Task { probeResult = await FidoLibProbe.run(); probing = false }
+                }
+                .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                .disabled(probing)
                 if let probeResult {
                     Text(probeResult).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
