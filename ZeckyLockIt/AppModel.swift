@@ -9,6 +9,8 @@ final class AppModel: ObservableObject {
         case loading
         case welcome
         case backup(StoredWallet)
+        /// "Add a 25th word?" before a new wallet is made.
+        case newWallet
         case confirm(StoredWallet)
         case restore
         case home
@@ -343,14 +345,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// New wallet: fresh 24 words, birthday = the current chain height.
-    func create() async {
+    /// New wallet: fresh 24 words, birthday = the current chain height, and
+    /// the owner's 25th word when one was chosen (nil: none).
+    func create(passphrase: String? = nil) async {
         busy = true; message = nil
         defer { busy = false }
         do {
             let birthday = try await ChainTip.latest()
             let phrase = try Mnemonic.phrase(from: Entropy.secure(32))
-            let wallet = StoredWallet(phrase: phrase, birthday: birthday)
+            let wallet = StoredWallet(phrase: phrase, birthday: birthday, passphrase: passphrase)
             try WalletVault.save(wallet, password: lockItPassword)
             lockItPassword = nil
             WalletVault.phraseUnconfirmed = true
@@ -362,10 +365,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func restore(phrase: String, birthday: Int) {
+    func restore(phrase: String, birthday: Int, passphrase: String? = nil) {
         do {
             try Mnemonic.validate(phrase)
-            let wallet = StoredWallet(phrase: Mnemonic.normalize(phrase), birthday: birthday)
+            let wallet = StoredWallet(phrase: Mnemonic.normalize(phrase), birthday: birthday, passphrase: passphrase)
             try WalletVault.save(wallet, password: lockItPassword)
             lockItPassword = nil
             WalletVault.phraseUnconfirmed = false
@@ -505,7 +508,7 @@ final class AppModel: ObservableObject {
             return
         }
         var seed: [UInt8] = []
-        if let wallet { seed = (try? Mnemonic.seed(from: wallet.phrase)) ?? [] }
+        if let wallet { seed = (try? wallet.seed()) ?? [] }
         defer { Wipe.bytes(&seed) }
         // Go Max, if it was on: the node starts again beside the wallet.
         GoMaxNode.shared.load(engine: engine)

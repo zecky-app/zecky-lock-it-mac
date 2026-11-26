@@ -1161,6 +1161,7 @@ struct PhraseView: View {
             }
             .font(.system(size: 13))
             HoldToReveal {
+                VStack(alignment: .leading, spacing: 10) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                     ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                         HStack(spacing: 6) {
@@ -1172,6 +1173,8 @@ struct PhraseView: View {
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line))
                     }
+                }
+                if let word = wallet.passphrase { TwentyFifthWordCard(word: word).padding(.top, 10) }
                 }
             }
             Text("The words show only after you click Show the words, so a screenshot or someone watching your screen catches nothing by accident. They leave the screen after 2 minutes, when you click Hide, close Settings or switch to another app.")

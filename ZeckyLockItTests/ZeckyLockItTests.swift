@@ -2080,4 +2080,66 @@ final class CodeIdentityTests: XCTestCase {
         XCTAssertTrue(GoMaxButton.coinOnRight(enabled: true))
         XCTAssertFalse(GoMaxButton.coinOnRight(enabled: false))
     }
+    /// The 25th word is the standard BIP39 passphrase: the seeds below were
+    /// computed apart from Lock it (Python hashlib, PBKDF2-HMAC-SHA512 over
+    /// NFKD), so other wallets that take a passphrase open the same wallet.
+    func testTwentyFifthWordSeed() throws {
+        let words = (Array(repeating: "abandon", count: 11) + ["about"]).joined(separator: " ")
+        func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02x", $0) }.joined() }
+        // No 25th word: today's wallet (the official BIP39 vector).
+        XCTAssertEqual(hex(try StoredWallet(phrase: words, birthday: 1).seed()),
+                       "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4")
+        XCTAssertEqual(try StoredWallet(phrase: words, birthday: 1, passphrase: "").seed(),
+                       try StoredWallet(phrase: words, birthday: 1).seed(), "an empty 25th word is no 25th word")
+        // With one: exactly as typed.
+        let with = try StoredWallet(phrase: words, birthday: 1, passphrase: "Test Word 25").seed()
+        XCTAssertEqual(hex(with), "1b6da1ccdc0a703ffd89cfa758179a4bd4b12cadaf9e6d7e9a59b509b35b6bf8b5f67e15f9a028d4fc05d6fe0f3cb372cdf2da8bea4fa66412872bf1ae9cb95b")
+        XCTAssertNotEqual(try StoredWallet(phrase: words, birthday: 1, passphrase: "test word 25").seed(), with, "capitals count")
+        XCTAssertNotEqual(try StoredWallet(phrase: words, birthday: 1, passphrase: "Test Word  25").seed(), with, "spaces count")
+        // Accents: é typed as one character or as e + accent give the same seed (NFKD).
+        let composed = try StoredWallet(phrase: words, birthday: 1, passphrase: "Caf\u{00E9} 25").seed()
+        XCTAssertEqual(hex(composed), "9cd1df44917e2f15410f250bc604d7ec17bc41c83ede7fe94c46ede72f7923e5a24dfa5ffc804188213d0344a68f899c120c73c787c94bccaa8e564370356743")
+        XCTAssertEqual(try StoredWallet(phrase: words, birthday: 1, passphrase: "Cafe\u{0301} 25").seed(), composed)
+    }
+
+    /// Wallets saved before the 25th word existed still open, unchanged; a
+    /// 25th word is saved inside the same sealed box as the words.
+    func testStoredWalletKeepsOlderWallets() throws {
+        let old = Data(#"{"phrase":"a b c","birthday":3000000}"#.utf8)
+        let read = try JSONDecoder().decode(StoredWallet.self, from: old)
+        XCTAssertEqual(read, StoredWallet(phrase: "a b c", birthday: 3_000_000))
+        XCTAssertNil(read.passphrase)
+        let with = StoredWallet(phrase: "a b c", birthday: 3_000_000, passphrase: "Test Word 25")
+        XCTAssertEqual(try JSONDecoder().decode(StoredWallet.self, from: JSONEncoder().encode(with)), with)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(read), as: UTF8.self).contains("passphrase"), "no field when there is none")
+    }
+
+    /// The entry refuses what is invisible on paper or differs between the
+    /// two entries, and never changes what was typed.
+    func testTwentyFifthWordEntry() {
+        XCTAssertNil(TwentyFifthWord.problem("Test Word 25", again: "Test Word 25"))
+        XCTAssertNil(TwentyFifthWord.problem("Caf\u{00E9}"))
+        XCTAssertEqual(TwentyFifthWord.problem(""), .empty)
+        XCTAssertEqual(TwentyFifthWord.problem(" Test"), .edgeSpaces)
+        XCTAssertEqual(TwentyFifthWord.problem("Test "), .edgeSpaces)
+        XCTAssertEqual(TwentyFifthWord.problem("Test\tWord"), .invisible)
+        XCTAssertEqual(TwentyFifthWord.problem("Test\nWord"), .invisible)
+        XCTAssertEqual(TwentyFifthWord.problem("Test Word 25", again: "test word 25"), .mismatch)
+        XCTAssertTrue(TwentyFifthWord.hint("short").hasPrefix("Short"))
+        XCTAssertEqual(TwentyFifthWord.hint("Test Word 25"), "12 characters.")
+    }
+    /// Extra wallets: a box holds the words alone (as before) or, with a
+    /// 25th word, both. Older boxes open unchanged.
+    func testKeyRingBoxWithTwentyFifthWord() throws {
+        let words = (Array(repeating: "abandon", count: 11) + ["about"]).joined(separator: " ")
+        let old = try KeyRingVault.plain(phrase: words, passphrase: nil)
+        XCTAssertEqual(old, Data(words.utf8), "no 25th word: the same bytes as before")
+        XCTAssertEqual(KeyRingVault.wallet(from: old, birthday: 5), StoredWallet(phrase: words, birthday: 5))
+        XCTAssertEqual(try KeyRingVault.plain(phrase: words, passphrase: ""), Data(words.utf8))
+        let with = try KeyRingVault.plain(phrase: words, passphrase: "Test Word 25")
+        let opened = try XCTUnwrap(KeyRingVault.wallet(from: with, birthday: 5))
+        XCTAssertEqual(opened, StoredWallet(phrase: words, birthday: 5, passphrase: "Test Word 25"))
+        XCTAssertEqual(try opened.seed(), try Mnemonic.seed(from: words, passphrase: "Test Word 25"))
+        XCTAssertNil(KeyRingVault.wallet(from: Data("{broken".utf8), birthday: 5))
+    }
 }

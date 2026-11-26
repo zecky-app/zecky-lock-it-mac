@@ -10,7 +10,7 @@ struct ContentView: View {
     private var asksTerms: Bool {
         guard !termsAccepted else { return false }
         switch model.screen {
-        case .welcome, .restore, .home: return true
+        case .welcome, .newWallet, .restore, .home: return true
         default: return false
         }
     }
@@ -31,6 +31,7 @@ struct ContentView: View {
                                 onBack: { model.screen = .backup(wallet) },
                                 onDone: { model.confirmed(wallet) })
                 case .restore: RestoreView(model: model)
+                case .newWallet: NewWalletView(model: model)
                 case .home: HomeView(model: model, engine: model.engine, prices: model.prices)
                 case .unseal(let purpose): UnsealView(model: model, purpose: purpose)
                 case .noMacPassword(let hasWallet): NoMacPasswordView(model: model, hasWallet: hasWallet)

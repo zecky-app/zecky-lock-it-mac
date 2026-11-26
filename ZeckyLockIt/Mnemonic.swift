@@ -88,8 +88,9 @@ enum Mnemonic {
 
     static func isValid(_ phrase: String) -> Bool { (try? validate(phrase)) != nil }
 
-    /// The 64-byte BIP39 seed (PBKDF2-HMAC-SHA512, 2048 rounds). Zecky uses
-    /// no passphrase, the same as the iPhone app.
+    /// The 64-byte BIP39 seed (PBKDF2-HMAC-SHA512, 2048 rounds). The
+    /// passphrase is the optional 25th word, used exactly as given (only NFKD,
+    /// as BIP39 says); empty for a wallet without one, as on the iPhone.
     static func seed(from phrase: String, passphrase: String = "") throws -> [UInt8] {
         try validate(phrase)
         let password = Array(normalize(phrase).decomposedStringWithCompatibilityMapping.utf8)
@@ -105,5 +106,44 @@ enum Mnemonic {
         }
         guard status == kCCSuccess else { throw Failure.seedDerivation }
         return out
+    }
+}
+
+/// The optional 25th word (BIP39 passphrase). Used exactly as typed: case
+/// and spaces inside count. Spaces at the start or end, tabs and line breaks
+/// are refused, because they are invisible on paper and other wallets may
+/// drop them (docs/passphrase.md).
+enum TwentyFifthWord {
+    enum Problem: Equatable, CustomStringConvertible {
+        case empty, edgeSpaces, invisible, mismatch
+        var description: String {
+            switch self {
+            case .empty: return "Type the 25th word, or choose no 25th word."
+            case .edgeSpaces: return "Remove the space at the start or end. It is invisible on paper and another wallet may leave it out."
+            case .invisible: return "Use letters, digits, spaces and punctuation only: no tabs or line breaks."
+            case .mismatch: return "The two entries differ. Type the same 25th word twice."
+            }
+        }
+    }
+
+    /// nil when `word` can be used. `again` is the second entry, when asked.
+    static func problem(_ word: String, again: String? = nil) -> Problem? {
+        if word.isEmpty { return .empty }
+        if word.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) {
+            return .invisible
+        }
+        if let first = word.first, first.isWhitespace { return .edgeSpaces }
+        if let last = word.last, last.isWhitespace { return .edgeSpaces }
+        if let again, again != word { return .mismatch }
+        return nil
+    }
+
+    /// A plain hint, never a rule: longer is harder to guess.
+    static func hint(_ word: String) -> String {
+        switch word.count {
+        case 0: return ""
+        case 1..<10: return "Short: someone who finds your 24 words could try many short 25th words. Longer is safer."
+        default: return "\(word.count) characters."
+        }
     }
 }

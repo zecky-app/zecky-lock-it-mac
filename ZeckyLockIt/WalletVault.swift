@@ -8,6 +8,16 @@ import Security
 struct StoredWallet: Codable, Equatable {
     var phrase: String
     var birthday: Int
+    /// The 25th word (BIP39 passphrase), exactly as typed; nil for none.
+    /// Sealed in the same box as the words. Wallets saved before it existed
+    /// have no such field and read as nil (docs/passphrase.md).
+    var passphrase: String? = nil
+
+    /// The 64-byte BIP39 seed, with the 25th word when there is one. Every
+    /// place that needs the seed goes through here, so none can forget it.
+    func seed() throws -> [UInt8] {
+        try Mnemonic.seed(from: phrase, passphrase: passphrase ?? "")
+    }
 }
 
 /// The recovery phrase, sealed.

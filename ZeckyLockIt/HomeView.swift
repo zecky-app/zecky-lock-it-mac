@@ -1439,7 +1439,7 @@ struct IronwoodSheet: View {
         model.signing = true
         defer { model.signing = false }
         do {
-            var seed = try Mnemonic.seed(from: opened.phrase)
+            var seed = try opened.seed()
             defer { Wipe.bytes(&seed) }
             _ = try await engine.send(plan, seed: seed)
             stage = .done

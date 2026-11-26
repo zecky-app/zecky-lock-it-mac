@@ -20,6 +20,9 @@ struct AddWalletSheet: View {
     @State private var checked = false
     @State private var working = false
     @State private var problem: String?
+    /// Restore: "Does this wallet have a 25th word?"
+    @State private var hasWord = false
+    @State private var word = ""
 
     private var isNew: Bool { kind == .new }
 
@@ -57,7 +60,7 @@ struct AddWalletSheet: View {
                 }
             }
         }
-        .onDisappear { words = []; restoreText = "" }
+        .onDisappear { words = []; restoreText = ""; word = "" }
     }
 
     // MARK: New
@@ -118,6 +121,18 @@ struct AddWalletSheet: View {
             }
             Text("An earlier year finds everything but takes longer: Lock it then checks every block from that year again, for all wallets on this Mac. Their Zcash stays safe meanwhile.")
                 .font(Theme.text(11)).foregroundStyle(Theme.muted)
+            Text("Does this wallet have a 25th word?").font(Theme.text(13, weight: .semibold)).padding(.top, 4)
+            Picker("", selection: $hasWord) {
+                Text("No").tag(false)
+                Text("Yes, type it").tag(true)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 260)
+            if hasWord {
+                TwentyFifthWordField(word: $word, again: nil)
+                Text("Exactly as written: capitals and spaces count. A different 25th word, or none, opens a different, empty wallet.")
+                    .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -145,6 +160,8 @@ struct AddWalletSheet: View {
         do {
             let phrase: String
             let birthday: Int
+            let passphrase: String? = (!isNew && hasWord) ? word : nil
+            if let passphrase, let wordProblem = TwentyFifthWord.problem(passphrase) { problem = wordProblem.description; return }
             if isNew {
                 phrase = words.joined(separator: " ")
                 // Today's block, as the running engine knows it. Adding a wallet
@@ -162,10 +179,11 @@ struct AddWalletSheet: View {
                 let tip = (try? await ChainTip.latest()) ?? Birthday.estimatedTip()
                 birthday = max(Birthday.earliest, Birthday.estimate(year: year, month: 1, tip: tip))
             }
-            if phrase == main { throw AddError.sameAsMain }
-            let id = try await engine.addMacWallet(name: trimmedName, phrase: phrase, birthday: birthday)
+            // The same words with a 25th word are another wallet.
+            if phrase == main && passphrase == nil { throw AddError.sameAsMain }
+            let id = try await engine.addMacWallet(name: trimmedName, phrase: phrase, passphrase: passphrase, birthday: birthday)
             do {
-                try KeyRingVault.add(id: id, name: trimmedName, phrase: phrase, birthday: birthday, mainPhrase: main)
+                try KeyRingVault.add(id: id, name: trimmedName, phrase: phrase, passphrase: passphrase, birthday: birthday, mainPhrase: main)
             } catch {
                 try? await engine.removeWallet(id)
                 throw error
@@ -208,6 +226,7 @@ struct WalletWordsSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 if words.count == 24 {
                     HoldToReveal {
+                        VStack(alignment: .leading, spacing: 10) {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                             ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                                 HStack(spacing: 6) {
@@ -220,6 +239,8 @@ struct WalletWordsSheet: View {
                                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
                             }
+                        }
+                            if let word = model.opened?.passphrase { TwentyFifthWordCard(word: word) }
                         }
                     }
                     if let birthday = model.opened?.birthday {

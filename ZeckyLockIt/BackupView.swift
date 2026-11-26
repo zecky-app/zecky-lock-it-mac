@@ -27,6 +27,7 @@ struct BackupView: View {
                 WordCheck(words: words, onShowAgain: { checking = false }, onPassed: onNext)
             } else {
             HoldToReveal {
+                VStack(alignment: .leading, spacing: 10) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                     ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                         HStack(spacing: 6) {
@@ -38,6 +39,8 @@ struct BackupView: View {
                         .background(Theme.surface)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
+                }
+                if let word = wallet.passphrase { TwentyFifthWordCard(word: word).padding(.top, 10) }
                 }
             }
             }

@@ -71,11 +71,17 @@ Ways back to the wallet:
   YubiKey-made word, because it is sealed on this Mac with the words anyway
   (owner to decide: "shown once" only, or always behind the lock).
 - Extra wallets on the key ring: their box key comes from the main wallet's
-  seed (KeyRingVault.swift:53-58). Because a 25th word is only ever set when a
-  wallet is made or restored, a main wallet with a 25th word simply has a
-  different seed and so a different box key: nothing to migrate. A 25th word
-  for an extra wallet itself needs its box to hold {words, 25th word}: later,
-  owner to decide.
+  24 words (KeyRingVault.swift:53-58), and step 4 leaves that as it is, so the
+  hand-over between wallets keeps working unchanged. Known limit: someone who
+  has the main 24 words AND this Mac's Keychain (this device only, behind the
+  Mac login) could open the extra wallets' words without the 25th word. Their
+  funds are not behind the main 25th word anyway.
+- An extra wallet can be restored with its own 25th word (Add a wallet >
+  Restore). Its box then holds {words, 25th word} as JSON; a box with the
+  words alone stays exactly as before (KeyRingVault plain/wallet(from:)).
+- Step 4 (built 26 Nov, not yet owner-tested): typed 25th word for the main
+  wallet at create and restore, and for an extra wallet at restore. Shown in the backup and in Settings >
+  Recovery phrase, apart under the 24 words, behind the same lock.
 
 ## 5. Screens (plain words)
 
@@ -221,6 +227,22 @@ So another wallet can restore it with any CTAP 2.1 library:
 - The opened bytes are the BIP39 passphrase, as is. seed = BIP39(words, it);
   then ZIP 32 account 0, as any Zcash wallet does.
 - Test vector: to be added once the code exists (step 5).
+
+## 7b. Escape-route test (26 Nov 2026, owner)
+
+- Throwaway 24 words made in Cake Wallet (iPhone; its Zcash is on iPhone and
+  Android only, not on the Mac). Restored in Cake with the passphrase
+  "Test Word 25" (Advanced settings, a box to tick, then the field) and again
+  without one: two different t1 addresses. Proven: the words alone open
+  another wallet.
+- The same words + "Test Word 25" restored in Lock it (Add a wallet >
+  Restore). A payment sent to Cake's 25th-word wallet showed up in Lock it.
+  Proven: Lock it and Cake derive the same wallet from words + 25th word.
+- The t1 address shown differed between the two apps for the same wallet
+  (Cake: probably address 0; Lock it: the transparent part of its current
+  unified address; needs check). So comparing t1 addresses is not a test;
+  a payment is.
+- Keystone: not tested (owner chose to skip).
 
 ## 8. Risks and how the texts say it
 

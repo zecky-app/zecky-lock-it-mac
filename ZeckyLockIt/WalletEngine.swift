@@ -607,9 +607,9 @@ final class WalletEngine: ObservableObject {
     }
 
     /// Adds a wallet with its own 24 words on this Mac. Returns its account.
-    func addMacWallet(name: String, phrase: String, birthday: Int) async throws -> AccountUUID {
+    func addMacWallet(name: String, phrase: String, passphrase: String? = nil, birthday: Int) async throws -> AccountUUID {
         guard let synchronizer else { throw EngineError.notReady }
-        var seed = try Mnemonic.seed(from: phrase)
+        var seed = try StoredWallet(phrase: phrase, birthday: birthday, passphrase: passphrase).seed()
         defer { Wipe.bytes(&seed) }
         let tool = DerivationTool(networkType: .mainnet)
         let usk = try tool.deriveUnifiedSpendingKey(seed: seed, accountIndex: Zip32AccountIndex(0))

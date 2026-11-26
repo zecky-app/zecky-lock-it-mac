@@ -14,7 +14,8 @@ struct WelcomeView: View {
             VStack(spacing: 12) {
                 PrimaryButton(title: model.busy ? "Creating…" : "Create a new wallet", enabled: !model.busy) {
                     Entropy.noteEvent()
-                    Task { await model.create() }
+                    model.message = nil
+                    model.screen = .newWallet
                 }
                 SecondaryButton(title: "Restore with 24 words") {
                     model.message = nil

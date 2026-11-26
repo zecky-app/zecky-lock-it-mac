@@ -155,7 +155,7 @@ struct SendView: View {
         defer { signing(false) }
         stage = .sending
         do {
-            var seed = try Mnemonic.seed(from: wallet.phrase)
+            var seed = try wallet.seed()
             defer { Wipe.bytes(&seed) }
             stage = .done(try await engine.send(plan, seed: seed))
             if !plan.toSelf { sentTo = plan.to }

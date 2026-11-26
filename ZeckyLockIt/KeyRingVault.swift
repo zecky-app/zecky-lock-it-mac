@@ -58,8 +58,27 @@ enum KeyRingVault {
                                       salt: Data("zecky".utf8), info: info, outputByteCount: 32)
     }
 
-    static func add(id: AccountUUID, name: String, phrase: String, birthday: Int, mainPhrase: String) throws {
-        let sealed = try AES.GCM.seal(Data(phrase.utf8), using: key(mainPhrase: mainPhrase))
+    /// What goes in a box: the words alone (as before the 25th word), or,
+    /// with a 25th word, both as JSON. Words never start with "{", so the
+    /// two read apart; older boxes open unchanged.
+    private struct Box: Codable { var phrase: String; var passphrase: String }
+
+    static func plain(phrase: String, passphrase: String?) throws -> Data {
+        guard let passphrase, !passphrase.isEmpty else { return Data(phrase.utf8) }
+        return try JSONEncoder().encode(Box(phrase: phrase, passphrase: passphrase))
+    }
+
+    static func wallet(from plain: Data, birthday: Int) -> StoredWallet? {
+        if plain.first == UInt8(ascii: "{") {
+            guard let box = try? JSONDecoder().decode(Box.self, from: plain) else { return nil }
+            return StoredWallet(phrase: box.phrase, birthday: birthday, passphrase: box.passphrase)
+        }
+        guard let phrase = String(data: plain, encoding: .utf8) else { return nil }
+        return StoredWallet(phrase: phrase, birthday: birthday)
+    }
+
+    static func add(id: AccountUUID, name: String, phrase: String, passphrase: String? = nil, birthday: Int, mainPhrase: String) throws {
+        let sealed = try AES.GCM.seal(try plain(phrase: phrase, passphrase: passphrase), using: key(mainPhrase: mainPhrase))
         guard let box = sealed.combined else { throw Failure.damaged }
         var list = entries.filter { $0.id != hex(id) }
         list.append(Entry(id: hex(id), name: name, birthday: birthday, box: box))
@@ -71,8 +90,8 @@ enum KeyRingVault {
         guard let entry = entries.first(where: { $0.id == hex(id) }) else { throw Failure.notFound }
         guard let box = try? AES.GCM.SealedBox(combined: entry.box),
               let plain = try? AES.GCM.open(box, using: key(mainPhrase: mainPhrase)),
-              let phrase = String(data: plain, encoding: .utf8) else { throw Failure.damaged }
-        return StoredWallet(phrase: phrase, birthday: entry.birthday)
+              let wallet = wallet(from: plain, birthday: entry.birthday) else { throw Failure.damaged }
+        return wallet
     }
 
     static func remove(id: AccountUUID) {
