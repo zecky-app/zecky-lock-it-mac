@@ -2,6 +2,7 @@ import AppKit
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import IOKit.hid
 
 // Security keys (FIDO2, such as a YubiKey) as key ④ to release, as on the
 // iPhone (Lock it 0.0.19). Pairing and checking go through Apple's own
@@ -449,3 +450,146 @@ final class KeyRequest: NSObject, ASAuthorizationControllerDelegate, ASAuthoriza
         }
     }
 }
+
+#if DEBUG
+// MARK: - FIDO key probe (debug builds only, read-only)
+
+/// Finds a FIDO key over USB and reads what it supports (CTAP2
+/// authenticatorGetInfo). It never writes to the key and asks for no PIN.
+/// It answers whether a sandboxed Lock it may talk to a key directly
+/// (docs/passphrase.md, 6.2) and what the key reports (hmac-secret,
+/// largeBlob, firmware). Plain IOKit HID, no new libraries.
+enum FidoProbe {
+    static func run() async -> String {
+        await withCheckedContinuation { c in
+            Thread { c.resume(returning: probe()) }.start()
+        }
+    }
+
+    private final class Inbox {
+        var packets: [[UInt8]] = []
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
+    }
+
+    private static func probe() -> String {
+        var lines: [String] = []
+        let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        let match: [String: Any] = [kIOHIDPrimaryUsagePageKey: 0xF1D0, kIOHIDPrimaryUsageKey: 0x01]
+        IOHIDManagerSetDeviceMatching(manager, match as CFDictionary)
+        let opened = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        lines.append("HID manager: " + (opened == kIOReturnSuccess ? "open" : String(format: "refused 0x%08x", opened)))
+        guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>, let device = devices.first else {
+            lines.append("No FIDO key found. Plug in the YubiKey and try again.")
+            return lines.joined(separator: "\n")
+        }
+        let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? "?"
+        let version = IOHIDDeviceGetProperty(device, kIOHIDVersionNumberKey as CFString) as? Int ?? 0
+        lines.append("Key: \(name), USB version 0x\(String(version, radix: 16))")
+        let status = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+        guard status == kIOReturnSuccess else {
+            lines.append(String(format: "Opening the key was refused: 0x%08x (sandbox or privacy setting)", status))
+            return lines.joined(separator: "\n")
+        }
+        defer { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+        lines.append("Opening the key: OK")
+
+        let inbox = Inbox()
+        defer { inbox.buffer.deallocate() }
+        IOHIDDeviceRegisterInputReportCallback(device, inbox.buffer, 64, { context, _, _, _, _, report, length in
+            guard let context else { return }
+            let box = Unmanaged<Inbox>.fromOpaque(context).takeUnretainedValue()
+            box.packets.append(Array(UnsafeBufferPointer(start: report, count: length)))
+        }, Unmanaged.passUnretained(inbox).toOpaque())
+        IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+        defer { IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue) }
+
+        do {
+            // CTAPHID_INIT on the broadcast channel, then GetInfo on ours.
+            let nonce = (0..<8).map { _ in UInt8.random(in: 0...255) }
+            try send(device, cid: 0xFFFF_FFFF, cmd: 0x86, payload: nonce)
+            let initReply = try receive(inbox, cid: 0xFFFF_FFFF)
+            guard initReply.payload.count >= 17, Array(initReply.payload[0..<8]) == nonce else { throw ProbeError("INIT answer did not match") }
+            let cid = initReply.payload[8..<12].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+            try send(device, cid: cid, cmd: 0x90, payload: [0x04])
+            let info = try receive(inbox, cid: cid)
+            guard let first = info.payload.first else { throw ProbeError("empty GetInfo answer") }
+            guard first == 0 else { throw ProbeError(String(format: "GetInfo status 0x%02x", first)) }
+            let (map, _) = try WebAuthn.readCbor(Array(info.payload.dropFirst()))
+            lines.append(contentsOf: describe(map))
+        } catch {
+            lines.append("Talking to the key failed: \(error)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    struct ProbeError: Error, CustomStringConvertible { let description: String; init(_ d: String) { description = d } }
+
+    private static func send(_ device: IOHIDDevice, cid: UInt32, cmd: UInt8, payload: [UInt8]) throws {
+        var packets: [[UInt8]] = []
+        let head = [UInt8(cid >> 24 & 0xFF), UInt8(cid >> 16 & 0xFF), UInt8(cid >> 8 & 0xFF), UInt8(cid & 0xFF)]
+        var rest = payload[...]
+        packets.append(head + [cmd, UInt8(payload.count >> 8), UInt8(payload.count & 0xFF)] + rest.prefix(57))
+        rest = rest.dropFirst(57)
+        var seq: UInt8 = 0
+        while !rest.isEmpty {
+            packets.append(head + [seq] + rest.prefix(59)); rest = rest.dropFirst(59); seq += 1
+        }
+        for var packet in packets {
+            packet += [UInt8](repeating: 0, count: 64 - packet.count)
+            let r = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0, packet, packet.count)
+            guard r == kIOReturnSuccess else { throw ProbeError(String(format: "sending refused 0x%08x", r)) }
+        }
+    }
+
+    private static func receive(_ inbox: Inbox, cid: UInt32, timeout: TimeInterval = 5) throws -> (cmd: UInt8, payload: [UInt8]) {
+        let until = Date().addingTimeInterval(timeout)
+        var cmd: UInt8 = 0, total = -1
+        var data: [UInt8] = []
+        while Date() < until {
+            CFRunLoopRunInMode(.defaultMode, 0.05, true)
+            while !inbox.packets.isEmpty {
+                let p = inbox.packets.removeFirst()
+                guard p.count >= 7 else { continue }
+                let pc = p[0..<4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+                guard pc == cid else { continue }
+                if p[4] & 0x80 != 0 {
+                    if p[4] == 0xBB { continue } // keepalive
+                    cmd = p[4]; total = Int(p[5]) << 8 | Int(p[6])
+                    data = Array(p[7...])
+                } else if total >= 0 {
+                    data += p[5...]
+                }
+                if total >= 0 && data.count >= total {
+                    if cmd == 0xBF { throw ProbeError(String(format: "key error 0x%02x", data.first ?? 0)) }
+                    return (cmd, Array(data.prefix(total)))
+                }
+            }
+        }
+        throw ProbeError("no answer from the key within \(Int(timeout)) s")
+    }
+
+    private static func describe(_ map: WebAuthn.Cbor) -> [String] {
+        var out: [String] = []
+        func texts(_ key: Int) -> [String] {
+            if case .array(let a)? = map[.int(key)] { return a.compactMap { if case .text(let t) = $0 { return t }; return nil } }
+            return []
+        }
+        out.append("Versions: " + texts(1).joined(separator: ", "))
+        let ext = texts(2)
+        out.append("Extensions: " + ext.joined(separator: ", "))
+        out.append("hmac-secret: " + (ext.contains("hmac-secret") ? "yes" : "NO"))
+        out.append("largeBlobKey: " + (ext.contains("largeBlobKey") ? "yes" : "NO"))
+        if case .map(let options)? = map[.int(4)] {
+            let o = options.compactMap { pair -> String? in
+                if case .text(let k) = pair.0, case .bool(let v) = pair.1 { return "\(k)=\(v)" }
+                return nil
+            }
+            out.append("Options: " + o.joined(separator: ", "))
+        }
+        if case .int(let n)? = map[.int(11)] { out.append("Large blob storage: \(n) bytes") }
+        if case .int(let n)? = map[.int(13)] { out.append("Minimum PIN length: \(n)") }
+        if case .int(let f)? = map[.int(14)] { out.append("Firmware: \(f >> 16).\(f >> 8 & 0xFF).\(f & 0xFF)") }
+        return out
+    }
+}
+#endif

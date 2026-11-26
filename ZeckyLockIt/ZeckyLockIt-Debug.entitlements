@@ -10,6 +10,10 @@
 	<true/>
 	<key>com.apple.security.device.camera</key>
 	<true/>
+	<!-- Test 26 Nov 2026 (passphrase branch, debug only): may a sandboxed
+	     Lock it open a FIDO key directly? See docs/passphrase.md 6.2. -->
+	<key>com.apple.security.device.usb</key>
+	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
 	<!-- Go Max: the node and its light-wallet server listen on this Mac

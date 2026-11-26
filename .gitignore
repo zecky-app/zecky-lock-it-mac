@@ -16,3 +16,10 @@ build.log
 test.log
 archive.log
 __pycache__/
+
+# The 25th word on a YubiKey: libfido2, libcbor and OpenSSL, built by
+# scripts/build-fido.sh, pinned in FIDO/lib.sha256 (docs/passphrase.md)
+FIDO/src/
+FIDO/build/
+FIDO/lib/
+FIDO/include/

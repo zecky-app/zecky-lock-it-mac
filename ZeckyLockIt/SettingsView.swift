@@ -19,6 +19,8 @@ struct SettingsView: View {
     @State private var viewKey: String?
     @State private var viewKeyNote: String?
     @State private var csvNote: String?
+    @State private var probing = false
+    @State private var probeResult: String?
     @State private var exportingCSV = false
     @State private var codeNote: String?
     @State private var timeLockHours = TimeLock.hours
@@ -823,6 +825,19 @@ struct SettingsView: View {
                     aboutLine("Server", Server.nodeLabel.map { "\($0) (\(Server.host))" } ?? Server.host)
                 }
                 .padding(.top, 4)
+                #if DEBUG
+                // Debug builds only: the read-only YubiKey test (docs/passphrase.md 6.2).
+                Button(probing ? "Testing the YubiKey…" : "Test YubiKey (debug)") {
+                    probing = true
+                    Task { probeResult = await FidoProbe.run(); probing = false }
+                }
+                .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                .disabled(probing)
+                if let probeResult {
+                    Text(probeResult).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+                #endif
                 Button(showTechnical ? "Hide technical details" : "Technical details") { showTechnical.toggle() }
                     .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
                 if showTechnical {

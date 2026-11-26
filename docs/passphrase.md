@@ -141,6 +141,35 @@ Backup (Settings): the 24 words; "25th word" apart below; the registered keys
 | Bound to | The relying party `zecky.app` and its associated-domain file | Any relying party name |
 | New dependency | None | libfido2 (+ libcbor, a crypto library): needs licence and size check |
 
+Tested 26 Nov 2026 (debug build, read-only probe, `FidoProbe` in
+SecurityKeys.swift), YubiKey 5 firmware 5.7.1:
+- Without an entitlement, the sandbox refuses to open the key
+  (IOHIDManagerOpen and IOHIDDeviceOpen: 0xe00002e2, not permitted).
+- With `com.apple.security.device.usb`, Lock it opens the key directly, with
+  no macOS prompt, and CTAP2 GetInfo works.
+- The key reports: FIDO_2_1; extensions hmac-secret, largeBlobKey, credBlob,
+  credProtect, minPinLength; options rk, largeBlobs, pinUvAuthToken,
+  credMgmt; large blob storage 4096 bytes; minimum PIN length 4;
+  clientPin=false (no PIN set on this key yet: Lock it must help set one).
+So direct USB works for a sandboxed Lock it with one standard entitlement,
+for libfido2 and for a Swift CTAP2 client alike. Whether App Review and
+TestFlight accept it for Lock it: needs check (it is a standard sandbox
+entitlement).
+
+Library (26 Nov, owner): libfido2 1.17.0 (Yubico, BSD-2), with libcbor
+0.14.1 (MIT) and OpenSSL 3.5 LTS libcrypto (Apache-2.0), built by
+scripts/build-fido.sh from pinned sources and checked by FIDO/lib.sha256.
+Chosen over YubiKit (Yubico's Swift SDK) for its track record (OpenSSH,
+systemd) and because it also runs on Windows. Built twice from scratch on
+26 Nov: identical fingerprints (after fixing OpenSSL's build date and
+install folder). Windows note: libfido2's Windows Hello path passes
+hmac-secret and credProtect but not largeBlob (src/winhello.c:430-431), so
+Windows needs its own route for the copy on the key: needs check.
+
+Owner's choices (26 Nov): libfido2 + largeBlob,
+a made 25th word of 6 BIP39 words, the 25th word shown behind the lock as for
+the 24 words.
+
 ### 6.3 Where the locked copy lives (so words + key restore on a new Mac)
 
 Options:
