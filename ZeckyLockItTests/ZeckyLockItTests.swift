@@ -2142,4 +2142,38 @@ final class CodeIdentityTests: XCTestCase {
         XCTAssertEqual(try opened.seed(), try Mnemonic.seed(from: words, passphrase: "Test Word 25"))
         XCTAssertNil(KeyRingVault.wallet(from: Data("{broken".utf8), birthday: 5))
     }
+    /// "Words + YubiKey" v1: the open format's test values, computed apart
+    /// from Lock it (Python: hashlib, cryptography's HKDF and
+    /// ChaCha20Poly1305), so another wallet can check its own code here.
+    func testTwentyFifthWordOnAKeyFormat() throws {
+        func hex(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
+        XCTAssertEqual(hex(KeyWordFormat.salt), "5937cbb7a9bae29589e6054a1b1b380e658a96e324f8149325ee554549d917b8")
+        let keyResult = Data(repeating: 1, count: 32)
+        XCTAssertEqual(KeyWordFormat.wrappingKey(keyResult: keyResult).withUnsafeBytes { hex(Data($0)) },
+                       "52e08e7264e6210c6deb2b8a0d79d3ef8d795914b37a2c669ad9a54bbb7b6f39")
+        let word = "abandon ability able about above absent"
+        let blob = try KeyWordFormat.wrap(word, keyResult: keyResult, nonce: try ChaChaPoly.Nonce(data: Data(repeating: 2, count: 12)))
+        XCTAssertEqual(hex(blob), "010202020202020202020202022552a8cdf8fc28fff8701385ef17b1e6e2ea62bd4721f93bf5977a7536d8f0fb5d40ffc6f26886d98e534c581d61d2e1112480b0cbd888")
+        XCTAssertEqual(blob.count, 68)
+        XCTAssertEqual(try KeyWordFormat.unwrap(blob, keyResult: keyResult), word)
+        // Another key's result, a damaged copy or another version: refused, nothing guessed.
+        XCTAssertThrowsError(try KeyWordFormat.unwrap(blob, keyResult: Data(repeating: 9, count: 32)))
+        var damaged = blob; damaged[20] ^= 1
+        XCTAssertThrowsError(try KeyWordFormat.unwrap(damaged, keyResult: keyResult))
+        var other = blob; other[0] = 2
+        XCTAssertThrowsError(try KeyWordFormat.unwrap(other, keyResult: keyResult))
+        // A fresh nonce every time: the same word never gives the same copy.
+        XCTAssertNotEqual(try KeyWordFormat.wrap(word, keyResult: keyResult), try KeyWordFormat.wrap(word, keyResult: keyResult))
+    }
+
+    /// The 25th word Lock it makes: 6 BIP39 words from 66 random bits.
+    func testMadeTwentyFifthWord() throws {
+        XCTAssertEqual(try KeyWordFormat.makeWord(random: Array(0..<9)), "abandon amount liar amount expire adjust")
+        XCTAssertEqual(try KeyWordFormat.makeWord(random: [UInt8](repeating: 0xFF, count: 9)), "zoo zoo zoo zoo zoo zoo")
+        let a = try KeyWordFormat.makeWord(), b = try KeyWordFormat.makeWord()
+        XCTAssertEqual(a.split(separator: " ").count, 6)
+        XCTAssertNotEqual(a, b)
+        XCTAssertNil(TwentyFifthWord.problem(a), "a made word passes the entry rules")
+        XCTAssertThrowsError(try KeyWordFormat.makeWord(random: [1, 2, 3]))
+    }
 }

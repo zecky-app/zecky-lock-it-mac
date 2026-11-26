@@ -3,6 +3,7 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 import IOKit.hid
+@_implementationOnly import CFido2
 
 // Security keys (FIDO2, such as a YubiKey) as key ④ to release, as on the
 // iPhone (Lock it 0.0.19). Pairing and checking go through Apple's own
@@ -452,7 +453,6 @@ final class KeyRequest: NSObject, ASAuthorizationControllerDelegate, ASAuthoriza
 }
 
 #if DEBUG
-@_implementationOnly import CFido2
 
 /// The same read-only check, through libfido2 (debug builds only): proves
 /// the pinned library is linked and talks to the key from the sandbox.
@@ -651,3 +651,227 @@ enum FidoProbe {
     }
 }
 #endif
+
+// MARK: - The 25th word on a YubiKey (docs/passphrase.md, sections 6 and 7)
+
+/// The open format "words + YubiKey" v1, free of any library: the salt the
+/// key computes with, the wrapping key, and the copy stored on the key.
+/// Another wallet can check its own code against the test values in
+/// ZeckyLockItTests (testTwentyFifthWordOnAKeyFormat).
+enum KeyWordFormat {
+    static let version: UInt8 = 1
+    /// The PRF input; also the associated data of the copy.
+    static let label = Data("zecky.app/25th-word/v1".utf8)
+    static let info = Data("zecky 25th word wrap v1".utf8)
+
+    /// hmac-secret salt1 = SHA-256("WebAuthn PRF" || 0x00 || label), as a
+    /// browser derives it from a PRF input, so both routes agree.
+    static var salt: Data {
+        var d = Data("WebAuthn PRF".utf8); d.append(0); d.append(label)
+        return Data(SHA256.hash(data: d))
+    }
+
+    /// The key result (32 bytes from the key) is input for a key, not the key.
+    static func wrappingKey(keyResult: Data) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: keyResult), salt: Data(),
+                               info: info, outputByteCount: 32)
+    }
+
+    struct Failure: Error, CustomStringConvertible { let description: String }
+
+    /// 0x01 || nonce (12) || ChaCha20-Poly1305(word, aad = label) || tag (16).
+    static func wrap(_ word: String, keyResult: Data, nonce: ChaChaPoly.Nonce = ChaChaPoly.Nonce()) throws -> Data {
+        let box = try ChaChaPoly.seal(Data(word.utf8), using: wrappingKey(keyResult: keyResult), nonce: nonce, authenticating: label)
+        return Data([version]) + box.combined
+    }
+
+    /// The 25th word, or a plain failure when the key or the copy is wrong.
+    static func unwrap(_ blob: Data, keyResult: Data) throws -> String {
+        guard blob.count > 1 + 12 + 16, blob.first == version else { throw Failure(description: "This key holds no 25th word in a format Lock it knows.") }
+        guard let box = try? ChaChaPoly.SealedBox(combined: blob.dropFirst()),
+              let plain = try? ChaChaPoly.open(box, using: wrappingKey(keyResult: keyResult), authenticating: label),
+              let word = String(data: plain, encoding: .utf8) else {
+            throw Failure(description: "This key holds no 25th word for this wallet.")
+        }
+        return word
+    }
+
+    /// A 25th word made by Lock it: 6 words from the BIP39 English list
+    /// (66 random bits), lowercase, one space between.
+    static func makeWord(random: [UInt8]? = nil) throws -> String {
+        let list = try Mnemonic.words.get()
+        // Entropy.secure gives 16 to 32 bytes; the first 9 (66 bits used) are enough.
+        let bytes = try random ?? Entropy.secure(16)
+        guard bytes.count >= 9 else { throw Failure(description: "Not enough randomness for the 25th word.") }
+        var bits: [Bool] = []
+        for byte in bytes.prefix(9) { for i in (0..<8).reversed() { bits.append(byte >> i & 1 == 1) } }
+        return (0..<6).map { w in
+            list[bits[w * 11..<w * 11 + 11].reduce(0) { $0 << 1 | ($1 ? 1 : 0) }]
+        }.joined(separator: " ")
+    }
+}
+
+/// The YubiKey itself, through libfido2: set a PIN, keep a locked copy of
+/// the 25th word on a key, read it back, remove it. Every call waits for the
+/// key (and its touch), so it runs off the main thread. Nothing is logged.
+enum KeyWordDevice {
+    static let relyingParty = "zecky.app"
+
+    struct Failure: Error, CustomStringConvertible { let description: String }
+
+    /// What Lock it remembers about a key (no secrets): for Settings.
+    struct Registered: Codable, Equatable {
+        var credentialID: Data
+        var userID: Data
+        var added: Date
+    }
+
+    private static func fail(_ what: String, _ r: Int32) -> Failure {
+        if r == FIDO_ERR_PIN_INVALID { return Failure(description: "Wrong PIN. Nothing was changed.") }
+        if r == FIDO_ERR_PIN_BLOCKED || r == FIDO_ERR_PIN_AUTH_BLOCKED {
+            return Failure(description: "The key's PIN is blocked after too many wrong tries.")
+        }
+        if r == FIDO_ERR_ACTION_TIMEOUT || r == FIDO_ERR_USER_ACTION_TIMEOUT { return Failure(description: "The key was not touched in time.") }
+        if r == FIDO_ERR_NO_CREDENTIALS { return Failure(description: "This key holds no 25th word for Lock it.") }
+        return Failure(description: "\(what) failed: \(String(cString: fido_strerr(r))).")
+    }
+
+    /// Runs `body` on its own thread with the first FIDO key opened.
+    static func withKey<T>(_ body: @escaping (OpaquePointer) throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { c in
+            Thread {
+                do { c.resume(returning: try open(body)) } catch { c.resume(throwing: error) }
+            }.start()
+        }
+    }
+
+    private static func open<T>(_ body: (OpaquePointer) throws -> T) throws -> T {
+        fido_init(0)
+        guard let list = fido_dev_info_new(8) else { throw Failure(description: "No memory for the key list.") }
+        var listRef: OpaquePointer? = list
+        defer { fido_dev_info_free(&listRef, 8) }
+        var found = 0
+        let r = fido_dev_info_manifest(list, 8, &found)
+        guard r == FIDO_OK, found > 0, let info = fido_dev_info_ptr(list, 0), let path = fido_dev_info_path(info) else {
+            throw Failure(description: "No YubiKey found. Plug it in and try again.")
+        }
+        guard found == 1 else { throw Failure(description: "More than one security key is plugged in. Keep only one plugged in.") }
+        guard let dev = fido_dev_new() else { throw Failure(description: "No memory for the key.") }
+        var devRef: OpaquePointer? = dev
+        defer { fido_dev_free(&devRef) }
+        let o = fido_dev_open(dev, path)
+        guard o == FIDO_OK else { throw fail("Opening the key", o) }
+        defer { fido_dev_close(dev) }
+        return try body(dev)
+    }
+
+    static func hasPin(_ dev: OpaquePointer) -> Bool { fido_dev_has_pin(dev) }
+
+    static func setPin(_ dev: OpaquePointer, _ pin: String) throws {
+        let r = fido_dev_set_pin(dev, pin, nil)
+        guard r == FIDO_OK else { throw fail("Setting the PIN", r) }
+    }
+
+    private static func randomBytes(_ n: Int) throws -> [UInt8] { try Entropy.secure(n) }
+
+    /// One credential for zecky.app on this key, always behind the PIN
+    /// (credProtect: UV required), with hmac-secret and largeBlobKey.
+    private static func makeCredential(_ dev: OpaquePointer, pin: String) throws -> (id: Data, user: Data) {
+        guard let cred = fido_cred_new() else { throw Failure(description: "No memory for the credential.") }
+        var ref: OpaquePointer? = cred
+        defer { fido_cred_free(&ref) }
+        let user = try randomBytes(16), hash = try randomBytes(32)
+        var r = fido_cred_set_type(cred, COSE_ES256)
+        if r == FIDO_OK { r = fido_cred_set_clientdata_hash(cred, hash, hash.count) }
+        if r == FIDO_OK { r = fido_cred_set_rp(cred, relyingParty, "Zecky Lock it") }
+        if r == FIDO_OK { r = fido_cred_set_user(cred, user, user.count, "Lock it 25th word", "Zecky Lock it", nil) }
+        if r == FIDO_OK { r = fido_cred_set_rk(cred, FIDO_OPT_TRUE) }
+        if r == FIDO_OK { r = fido_cred_set_extensions(cred, FIDO_EXT_HMAC_SECRET | FIDO_EXT_LARGEBLOB_KEY | FIDO_EXT_CRED_PROTECT) }
+        if r == FIDO_OK { r = fido_cred_set_prot(cred, FIDO_CRED_PROT_UV_REQUIRED) }
+        guard r == FIDO_OK else { throw fail("Preparing the credential", r) }
+        let made = fido_dev_make_cred(dev, cred, pin)
+        guard made == FIDO_OK else { throw fail("Making the credential", made) }
+        guard let id = fido_cred_id_ptr(cred), fido_cred_id_len(cred) > 0 else { throw Failure(description: "The key gave no credential.") }
+        return (Data(bytes: id, count: fido_cred_id_len(cred)), Data(user))
+    }
+
+    /// For each zecky.app credential this key holds (or only `credential`):
+    /// the key result (hmac-secret with the format's salt) and its largeBlobKey.
+    private static func readSecrets(_ dev: OpaquePointer, pin: String, credential: Data? = nil) throws -> [(id: Data, user: Data, keyResult: Data, blobKey: Data)] {
+        guard let a = fido_assert_new() else { throw Failure(description: "No memory for the check.") }
+        var ref: OpaquePointer? = a
+        defer { fido_assert_free(&ref) }
+        let hash = try randomBytes(32), salt = [UInt8](KeyWordFormat.salt)
+        var r = fido_assert_set_rp(a, relyingParty)
+        if r == FIDO_OK { r = fido_assert_set_clientdata_hash(a, hash, hash.count) }
+        if r == FIDO_OK, let credential { r = credential.withUnsafeBytes { fido_assert_allow_cred(a, $0.bindMemory(to: UInt8.self).baseAddress, credential.count) } }
+        if r == FIDO_OK { r = fido_assert_set_extensions(a, FIDO_EXT_HMAC_SECRET | FIDO_EXT_LARGEBLOB_KEY) }
+        if r == FIDO_OK { r = fido_assert_set_hmac_salt(a, salt, salt.count) }
+        guard r == FIDO_OK else { throw fail("Preparing the check", r) }
+        let got = fido_dev_get_assert(dev, a, pin)
+        guard got == FIDO_OK else { throw fail("Reading the key", got) }
+        var out: [(Data, Data, Data, Data)] = []
+        for i in 0..<fido_assert_count(a) {
+            // The PIN was used (UV): the key result is the one made with the PIN.
+            guard fido_assert_flags(a, i) & 0x04 != 0 else { throw Failure(description: "The key answered without the PIN.") }
+            guard let h = fido_assert_hmac_secret_ptr(a, i), fido_assert_hmac_secret_len(a, i) == 32,
+                  let k = fido_assert_largeblob_key_ptr(a, i), fido_assert_largeblob_key_len(a, i) == 32 else { continue }
+            let id = fido_assert_id_ptr(a, i).map { Data(bytes: $0, count: fido_assert_id_len(a, i)) } ?? Data()
+            let user = fido_assert_user_id_ptr(a, i).map { Data(bytes: $0, count: fido_assert_user_id_len(a, i)) } ?? Data()
+            out.append((id, user, Data(bytes: h, count: 32), Data(bytes: k, count: 32)))
+        }
+        return out
+    }
+
+    /// Puts a locked copy of `word` on the key (PIN and two touches), reads
+    /// it back and checks it opens to the same word before saying done.
+    static func store(_ word: String, pin: String, on dev: OpaquePointer) throws -> Registered {
+        let made = try makeCredential(dev, pin: pin)
+        guard let secrets = try readSecrets(dev, pin: pin, credential: made.id).first else {
+            _ = fido_credman_del_dev_rk(dev, [UInt8](made.id), made.id.count, pin)
+            throw Failure(description: "The key gave no secret for the new credential.")
+        }
+        let blob = try KeyWordFormat.wrap(word, keyResult: secrets.keyResult)
+        let key = [UInt8](secrets.blobKey), bytes = [UInt8](blob)
+        let r = fido_dev_largeblob_set(dev, key, key.count, bytes, bytes.count, pin)
+        guard r == FIDO_OK else {
+            _ = fido_credman_del_dev_rk(dev, [UInt8](made.id), made.id.count, pin)
+            throw fail("Writing the copy to the key", r)
+        }
+        // Read back and open before trusting it.
+        var out: UnsafeMutablePointer<UInt8>?
+        var len = 0
+        let g = fido_dev_largeblob_get(dev, key, key.count, &out, &len)
+        defer { if let out { memset(out, 0, len); free(out) } }
+        guard g == FIDO_OK, let out, try KeyWordFormat.unwrap(Data(bytes: out, count: len), keyResult: secrets.keyResult) == word else {
+            throw Failure(description: "The copy on the key could not be read back. Remove this key in Settings and add it again.")
+        }
+        return Registered(credentialID: made.id, userID: made.user, added: Date())
+    }
+
+    /// The 25th words this key holds for Lock it (PIN and one touch).
+    static func read(pin: String, on dev: OpaquePointer) throws -> [String] {
+        var words: [String] = []
+        for s in try readSecrets(dev, pin: pin) {
+            let key = [UInt8](s.blobKey)
+            var out: UnsafeMutablePointer<UInt8>?
+            var len = 0
+            guard fido_dev_largeblob_get(dev, key, key.count, &out, &len) == FIDO_OK, let out else { continue }
+            defer { memset(out, 0, len); free(out) }
+            if let word = try? KeyWordFormat.unwrap(Data(bytes: out, count: len), keyResult: s.keyResult) { words.append(word) }
+        }
+        guard !words.isEmpty else { throw Failure(description: "This key holds no 25th word for Lock it.") }
+        return words
+    }
+
+    /// Removes the copy and its credential from the key (PIN and touch).
+    static func remove(_ registered: Registered, pin: String, on dev: OpaquePointer) throws {
+        if let s = try? readSecrets(dev, pin: pin, credential: registered.credentialID).first {
+            let key = [UInt8](s.blobKey)
+            _ = fido_dev_largeblob_remove(dev, key, key.count, pin)
+        }
+        let id = [UInt8](registered.credentialID)
+        let r = fido_credman_del_dev_rk(dev, id, id.count, pin)
+        guard r == FIDO_OK || r == FIDO_ERR_NO_CREDENTIALS else { throw fail("Removing the credential", r) }
+    }
+}
