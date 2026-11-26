@@ -23,6 +23,12 @@ struct AddWalletSheet: View {
     /// Restore: "Does this wallet have a 25th word?"
     @State private var hasWord = false
     @State private var word = ""
+    /// New: "Add a 25th word?" None, typed, or made by Lock it on a YubiKey.
+    @State private var choice = NewWalletView.Choice.none
+    @State private var again = ""
+    @State private var understood = false
+    @State private var made: String?
+    @State private var stored = false
 
     private var isNew: Bool { kind == .new }
 
@@ -36,7 +42,11 @@ struct AddWalletSheet: View {
                 TextField("Name, e.g. Savings or Daily", text: $name)
                     .textFieldStyle(.roundedBorder)
 
-                if isNew { newWords } else { restoreForm }
+                ScrollView {
+                    Group { if isNew { newWords } else { restoreForm } }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 6)
+                }
+                .scrollIndicators(.visible)
 
                 if let problem {
                     Text(problem).font(Theme.text(12)).foregroundStyle(Theme.red)
@@ -60,7 +70,7 @@ struct AddWalletSheet: View {
                 }
             }
         }
-        .onDisappear { words = []; restoreText = ""; word = "" }
+        .onDisappear { words = []; restoreText = ""; word = ""; again = ""; made = nil }
     }
 
     // MARK: New
@@ -73,6 +83,7 @@ struct AddWalletSheet: View {
             if checked {
                 Label("The 24 words are written down and checked.", systemImage: "checkmark.seal.fill")
                     .font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.green)
+                newTwentyFifth
             } else if checking {
                 WordCheck(words: words, onShowAgain: { checking = false }, onPassed: { checked = true })
             } else {
@@ -97,6 +108,30 @@ struct AddWalletSheet: View {
                         .disabled(words.count != 24)
                 }
             }
+        }
+    }
+
+    /// The same three answers as for the first wallet. Off by default.
+    @ViewBuilder private var newTwentyFifth: some View {
+        Text("Add a 25th word?").font(Theme.text(13, weight: .semibold)).padding(.top, 4)
+        Picker("", selection: $choice) {
+            Text("No").tag(NewWalletView.Choice.none)
+            Text("Yes, type my own").tag(NewWalletView.Choice.typed)
+            Text("Yes, with a YubiKey").tag(NewWalletView.Choice.yubiKey)
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+        .disabled(stored)
+        switch choice {
+        case .none: EmptyView()
+        case .typed:
+            Text("Lose the 25th word and the Zcash in this wallet is gone. Nobody can recover it, not even Zecky. Write it on a different paper than your 24 words.")
+                .font(Theme.text(12)).foregroundStyle(Theme.gold)
+                .fixedSize(horizontal: false, vertical: true)
+            TwentyFifthWordField(word: $word, again: $again)
+            Toggle("I understand: without the 25th word this wallet cannot be opened.", isOn: $understood)
+                .font(Theme.text(12))
+        case .yubiKey:
+            YubiKeyWordSteps(made: $made, stored: $stored, walletName: trimmedName.isEmpty ? "New wallet" : trimmedName)
         }
     }
 
@@ -146,7 +181,13 @@ struct AddWalletSheet: View {
 
     private var canAdd: Bool {
         guard !trimmedName.isEmpty else { return false }
-        return isNew ? (checked && words.count == 24) : restoreWords.count == 24
+        guard isNew else { return restoreWords.count == 24 }
+        guard checked && words.count == 24 else { return false }
+        switch choice {
+        case .none: return true
+        case .typed: return understood
+        case .yubiKey: return stored && made != nil
+        }
     }
 
     private func add() async {
@@ -160,7 +201,18 @@ struct AddWalletSheet: View {
         do {
             let phrase: String
             let birthday: Int
-            let passphrase: String? = (!isNew && hasWord) ? word : nil
+            let passphrase: String?
+            if isNew {
+                switch choice {
+                case .none: passphrase = nil
+                case .typed: passphrase = word
+                case .yubiKey: passphrase = stored ? made : nil
+                }
+                if choice == .typed, let wordProblem = TwentyFifthWord.problem(word, again: again) { problem = wordProblem.description; return }
+                if choice == .yubiKey && passphrase == nil { problem = "The 25th word is not on the key yet."; return }
+            } else {
+                passphrase = hasWord ? word : nil
+            }
             if let passphrase, let wordProblem = TwentyFifthWord.problem(passphrase) { problem = wordProblem.description; return }
             if isNew {
                 phrase = words.joined(separator: " ")

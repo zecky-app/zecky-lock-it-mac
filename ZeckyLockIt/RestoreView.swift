@@ -150,12 +150,21 @@ struct TwentyFifthWordField: View {
 }
 
 /// Before a new wallet is made: "Add a 25th word?" Off by default.
+/// Three answers: none; typed by you; made by Lock it and kept on a YubiKey
+/// (docs/passphrase.md). With a YubiKey the order is: make the word, write
+/// it down and prove it, store it on the key and read it back, then make
+/// the wallet. A failed wallet step can be tried again without the key.
 struct NewWalletView: View {
     @ObservedObject var model: AppModel
-    @State private var adding = false
+    enum Choice: Hashable { case none, typed, yubiKey }
+    @State private var choice = Choice.none
     @State private var word = ""
     @State private var again = ""
     @State private var understood = false
+
+    // With a YubiKey: the made word, and whether it is on the key.
+    @State private var made: String?
+    @State private var stored = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -163,38 +172,188 @@ struct NewWalletView: View {
             Text("Optional. Your wallet gets 24 words to write down. With a 25th word, those 24 words alone open an empty wallet: the real one needs both.")
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Picker("", selection: $adding) {
-                Text("No, just 24 words").tag(false)
-                Text("Yes, type my own").tag(true)
+            Picker("", selection: $choice) {
+                Text("No, just 24 words").tag(Choice.none)
+                Text("Yes, type my own").tag(Choice.typed)
+                Text("Yes, with a YubiKey").tag(Choice.yubiKey)
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 320)
-            if adding {
-                Text("Lose the 25th word and the Zcash in this wallet is gone. Nobody can recover it, not even Zecky. Write it on a different paper than your 24 words and keep it in a different place.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.gold)
-                    .fixedSize(horizontal: false, vertical: true)
-                TwentyFifthWordField(word: $word, again: $again)
-                Text(TwentyFifthWord.hint(word) + (word.isEmpty ? "" : " Capitals and spaces count."))
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                Toggle("I understand: without the 25th word this wallet cannot be opened.", isOn: $understood)
-                    .font(.system(size: 13))
+            .pickerStyle(.segmented).labelsHidden().frame(width: 480)
+            .disabled(stored)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    switch choice {
+                    case .none: EmptyView()
+                    case .typed: typed
+                    case .yubiKey: YubiKeyWordSteps(made: $made, stored: $stored, walletName: "Main wallet")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.visible)
             if let message = model.message { Text(message).foregroundStyle(Theme.red) }
-            Spacer()
             HStack {
                 QuietButton(title: "Back") { model.message = nil; model.screen = .welcome }.frame(width: 140)
                 Spacer()
-                PrimaryButton(title: model.busy ? "Creating…" : (adding ? "Create with a 25th word" : "Create the wallet"),
-                              enabled: !model.busy && (!adding || understood)) {
+                PrimaryButton(title: createTitle, enabled: canCreate) {
                     model.message = nil
-                    if adding, let problem = TwentyFifthWord.problem(word, again: again) { model.message = problem.description; return }
-                    let chosen = adding ? word : nil
-                    Task { await model.create(passphrase: chosen) }
+                    switch choice {
+                    case .none: Task { await model.create(passphrase: nil) }
+                    case .typed:
+                        if let problem = TwentyFifthWord.problem(word, again: again) { model.message = problem.description; return }
+                        Task { await model.create(passphrase: word) }
+                    case .yubiKey:
+                        guard stored, let made else { return }
+                        Task { await model.create(passphrase: made) }
+                    }
                 }
                 .frame(width: 240)
             }
         }
         .padding(32)
         .hiddenFromCapture()
+    }
+
+    private var createTitle: String {
+        if model.busy { return "Creating…" }
+        switch choice {
+        case .none: return "Create the wallet"
+        case .typed: return "Create with a 25th word"
+        case .yubiKey: return "Create the wallet"
+        }
+    }
+
+    private var canCreate: Bool {
+        guard !model.busy else { return false }
+        switch choice {
+        case .none: return true
+        case .typed: return understood
+        case .yubiKey: return stored
+        }
+    }
+
+    @ViewBuilder private var typed: some View {
+        Text("Lose the 25th word and the Zcash in this wallet is gone. Nobody can recover it, not even Zecky. Write it on a different paper than your 24 words and keep it in a different place.")
+            .font(.system(size: 13)).foregroundStyle(Theme.gold)
+            .fixedSize(horizontal: false, vertical: true)
+        TwentyFifthWordField(word: $word, again: $again)
+        Text(TwentyFifthWord.hint(word) + (word.isEmpty ? "" : " Capitals and spaces count."))
+            .font(.system(size: 12)).foregroundStyle(Theme.muted)
+        Toggle("I understand: without the 25th word this wallet cannot be opened.", isOn: $understood)
+            .font(.system(size: 13))
+    }
+}
+
+/// The 25th word made by Lock it and kept on a YubiKey, in three steps:
+/// write the 6 words on paper, prove it (words 2 and 5), store them on the
+/// key and read them back. `stored` turns true only after the read-back
+/// matched. Used for the first wallet and for a new wallet on the key ring.
+struct YubiKeyWordSteps: View {
+    @Binding var made: String?
+    @Binding var stored: Bool
+    let walletName: String
+    @State private var check2 = ""
+    @State private var check5 = ""
+    @State private var pin = ""
+    @State private var showPin = false
+    @State private var storing = false
+    @State private var keyProblem: String?
+
+    private var words: [String] { made?.split(separator: " ").map(String.init) ?? [] }
+    private var paperChecked: Bool {
+        words.count == 6 && check2.trimmingCharacters(in: .whitespaces).lowercased() == words[1]
+            && check5.trimmingCharacters(in: .whitespaces).lowercased() == words[4]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Lock it makes the 25th word for you: 6 words. A locked copy goes on your YubiKey, behind its PIN. You also write the 6 words on paper, so the wallet opens without the key too, in Lock it or another wallet.")
+                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if made == nil {
+                SecondaryButton(title: "Make the 25th word") {
+                    do { made = try KeyWordFormat.makeWord() } catch { keyProblem = String(describing: error) }
+                }
+                .frame(width: 220)
+            } else {
+                step(1, "Write these 6 words on paper")
+                sixWords
+                Text("Use a different paper than your 24 words and keep it in a different place. Lose the key and this paper, and the Zcash in this wallet is gone.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.gold)
+                    .fixedSize(horizontal: false, vertical: true)
+                step(2, "Check your paper")
+                HStack(spacing: 10) {
+                    TextField("Word 2", text: $check2).textFieldStyle(.roundedBorder).autocorrectionDisabled().frame(width: 160)
+                    TextField("Word 5", text: $check5).textFieldStyle(.roundedBorder).autocorrectionDisabled().frame(width: 160)
+                    if paperChecked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.gold) }
+                }
+                .disabled(stored)
+                if paperChecked { keyStep }
+            }
+            if let keyProblem { Text(keyProblem).font(.system(size: 12)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+
+    private func step(_ n: Int, _ title: String) -> some View {
+        Text("\(n). \(title)").font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
+    }
+
+    private var sixWords: some View {
+        HStack(alignment: .top, spacing: 28) {
+            ForEach(0..<2, id: \.self) { col in
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(0..<3, id: \.self) { row in
+                        let i = col * 3 + row
+                        HStack(spacing: 8) {
+                            Text("\(i + 1)").font(.system(size: 12)).foregroundStyle(Theme.muted).frame(width: 16, alignment: .trailing)
+                            Text(words.indices.contains(i) ? words[i] : "").font(.system(size: 15, weight: .medium, design: .monospaced))
+                                .textSelection(.disabled)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.gold.opacity(0.5)))
+    }
+
+    @ViewBuilder private var keyStep: some View {
+        step(3, "Put it on your YubiKey")
+        if stored {
+            Label("Stored on the key and read back: it matches.", systemImage: "checkmark.seal.fill")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.gold)
+        } else {
+            Text("Plug in one YubiKey with a PIN. Type its PIN, then touch the key twice when it blinks.")
+                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Group {
+                    if showPin { TextField("The key's PIN", text: $pin).autocorrectionDisabled().font(.system(size: 14, design: .monospaced)) }
+                    else { SecureField("The key's PIN", text: $pin) }
+                }
+                .textFieldStyle(.roundedBorder).frame(width: 240)
+                Button { showPin.toggle() } label: {
+                    Image(systemName: showPin ? "eye.slash" : "eye").foregroundStyle(Theme.gold)
+                }
+                .buttonStyle(.plain)
+                .help(showPin ? "Hide the PIN" : "Show the PIN")
+            }
+            SecondaryButton(title: storing ? "Touch the key when it blinks…" : "Store on the YubiKey") { Task { await store() } }
+                .frame(width: 260).disabled(storing || pin.isEmpty)
+        }
+    }
+
+    private func store() async {
+        guard let made else { return }
+        storing = true; keyProblem = nil
+        defer { storing = false }
+        do {
+            var registered = try await KeyWordDevice.store(made, pin: pin)
+            registered.walletName = walletName
+            KeyWordKeys.add(registered)
+            pin = ""; showPin = false
+            stored = true
+        } catch { keyProblem = String(describing: error) }
     }
 }
 

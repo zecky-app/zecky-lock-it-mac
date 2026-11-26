@@ -472,6 +472,7 @@ final class AppModel: ObservableObject {
         KeyRingOrder.erase()
         KeyRingHidden.erase()
         WalletStarts.erase()
+        KeyWordKeys.erase()
         prices.reset()
         themeMode = .dark
         unit = .zec

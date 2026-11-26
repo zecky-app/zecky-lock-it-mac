@@ -724,6 +724,8 @@ enum KeyWordDevice {
         var credentialID: Data
         var userID: Data
         var added: Date
+        /// Which wallet's 25th word, for the list in Settings. Not on the key.
+        var walletName: String? = nil
     }
 
     private static func fail(_ what: String, _ r: Int32) -> Failure {
@@ -921,5 +923,32 @@ enum KeyWordDevice {
         let id = [UInt8](registered.credentialID)
         let r = fido_credman_del_dev_rk(dev, id, id.count, pin)
         guard r == FIDO_OK || r == FIDO_ERR_NO_CREDENTIALS else { throw fail("Removing the credential", r) }
+    }
+}
+
+/// Which YubiKeys hold a copy of the 25th word: IDs and dates only, never a
+/// secret. For the key list in Settings; erased with Erase everything.
+enum KeyWordKeys {
+    nonisolated static let key = "app.zecky.lockit.mac.keyWordKeys"
+    static var all: [KeyWordDevice.Registered] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([KeyWordDevice.Registered].self, from: data)) ?? []
+    }
+    static func add(_ registered: KeyWordDevice.Registered) {
+        var list = all
+        list.removeAll { $0.credentialID == registered.credentialID }
+        list.append(registered)
+        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key) }
+    }
+    static func erase() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+extension KeyWordDevice {
+    /// Store `word` on the one plugged-in key (PIN, touch twice), off the main thread.
+    static func store(_ word: String, pin: String) async throws -> Registered {
+        try await withKey { dev in
+            guard fido_dev_has_pin(dev) else { throw Failure(description: "This key has no PIN yet. Set one in Settings › Security › YubiKey first.") }
+            return try store(word, pin: pin, on: dev)
+        }
     }
 }
