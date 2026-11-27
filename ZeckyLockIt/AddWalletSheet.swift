@@ -20,8 +20,10 @@ struct AddWalletSheet: View {
     @State private var checked = false
     @State private var working = false
     @State private var problem: String?
-    /// Restore: "Does this wallet have a 25th word?"
-    @State private var hasWord = false
+    /// Restore: "Does this wallet have a 25th word?" No, typed, or from a YubiKey.
+    @State private var restoreChoice = NewWalletView.Choice.none
+    @State private var fromKey: KeyWordDevice.Registered?
+    private var hasWord: Bool { restoreChoice != .none }
     @State private var word = ""
     /// New: "Add a 25th word?" None, typed, or made by Lock it on a YubiKey.
     @State private var choice = NewWalletView.Choice.none
@@ -157,12 +159,17 @@ struct AddWalletSheet: View {
             Text("An earlier year finds everything but takes longer: Lock it then checks every block from that year again, for all wallets on this Mac. Their Zcash stays safe meanwhile.")
                 .font(Theme.text(11)).foregroundStyle(Theme.muted)
             Text("Does this wallet have a 25th word?").font(Theme.text(13, weight: .semibold)).padding(.top, 4)
-            Picker("", selection: $hasWord) {
-                Text("No").tag(false)
-                Text("Yes, type it").tag(true)
+            Picker("", selection: $restoreChoice) {
+                Text("No").tag(NewWalletView.Choice.none)
+                Text("Yes, type it").tag(NewWalletView.Choice.typed)
+                Text("Yes, on my YubiKey").tag(NewWalletView.Choice.yubiKey)
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 260)
-            if hasWord {
+            .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+            .onChange(of: restoreChoice) { _ in word = ""; fromKey = nil }
+            if restoreChoice == .yubiKey {
+                YubiKeyWordReader(word: $word, registered: $fromKey)
+            }
+            if restoreChoice == .typed {
                 TwentyFifthWordField(word: $word, again: nil)
                 Text("Exactly as written: capitals and spaces count. A different 25th word, or none, opens a different, empty wallet.")
                     .font(Theme.text(11)).foregroundStyle(Theme.muted)
@@ -211,6 +218,7 @@ struct AddWalletSheet: View {
                 if choice == .typed, let wordProblem = TwentyFifthWord.problem(word, again: again) { problem = wordProblem.description; return }
                 if choice == .yubiKey && passphrase == nil { problem = "The 25th word is not on the key yet."; return }
             } else {
+                if restoreChoice == .yubiKey && word.isEmpty { problem = "Read the 25th word from the YubiKey first."; return }
                 passphrase = hasWord ? word : nil
             }
             if let passphrase, let wordProblem = TwentyFifthWord.problem(passphrase) { problem = wordProblem.description; return }
@@ -240,6 +248,7 @@ struct AddWalletSheet: View {
                 try? await engine.removeWallet(id)
                 throw error
             }
+            if !isNew, var key = fromKey { key.walletName = trimmedName; KeyWordKeys.add(key) }
             LockLog.add(.keys, "Wallet \"\(trimmedName)\" added to the key ring")
             model.selectedWallet = id
             onClose()

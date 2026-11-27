@@ -12,9 +12,11 @@ struct RestoreView: View {
     /// Fewer than 24 words: ask first. Zcash wallets use 24, so 12 or 18
     /// usually means a phrase from another coin (self-audit K4).
     @State private var confirmShort = false
-    /// "Does this wallet have a 25th word?"
-    @State private var hasWord = false
+    /// "Does this wallet have a 25th word?" No, typed, or read from a YubiKey.
+    @State private var choice = NewWalletView.Choice.none
     @State private var word = ""
+    @State private var fromKey: KeyWordDevice.Registered?
+    private var hasWord: Bool { choice != .none }
 
     private var wordCount: Int { Mnemonic.normalize(phrase).split(separator: " ").count }
 
@@ -60,16 +62,20 @@ struct RestoreView: View {
                 .buttonStyle(.link)
 
             Text("Does this wallet have a 25th word?").font(.system(size: 14, weight: .semibold))
-            Picker("", selection: $hasWord) {
-                Text("No").tag(false)
-                Text("Yes, type it").tag(true)
+            Picker("", selection: $choice) {
+                Text("No").tag(NewWalletView.Choice.none)
+                Text("Yes, type it").tag(NewWalletView.Choice.typed)
+                Text("Yes, on my YubiKey").tag(NewWalletView.Choice.yubiKey)
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 260)
-            if hasWord {
+            .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+            .onChange(of: choice) { _ in word = ""; fromKey = nil }
+            if choice == .typed {
                 TwentyFifthWordField(word: $word, again: nil)
                 Text("Exactly as written: capitals and spaces count. A different 25th word, or none, opens a different, empty wallet.")
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if choice == .yubiKey {
+                YubiKeyWordReader(word: $word, registered: $fromKey)
             }
 
             if let message = model.message { Text(message).foregroundStyle(Theme.red) }
@@ -95,6 +101,7 @@ struct RestoreView: View {
 
     private func submit() async {
         model.message = nil
+        if choice == .yubiKey && word.isEmpty { model.message = "Read the 25th word from the YubiKey first."; return }
         if hasWord, let problem = TwentyFifthWord.problem(word) { model.message = problem.description; return }
         working = true
         defer { working = false }
@@ -113,6 +120,7 @@ struct RestoreView: View {
             birthday = Birthday.estimate(year: year, month: max(month, 1), tip: tip)
         }
         model.restore(phrase: phrase, birthday: birthday, passphrase: hasWord ? word : nil)
+        if var key = fromKey, model.message == nil { key.walletName = "Main wallet"; KeyWordKeys.add(key) }
     }
 }
 
@@ -372,5 +380,76 @@ struct TwentyFifthWordCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.gold.opacity(0.5)))
+    }
+}
+
+/// Restore: the 25th word read from a YubiKey (PIN, touch once). When the
+/// key holds several, each is shown by its first word and you pick the one
+/// on your paper: the key stores no wallet names (docs/passphrase.md).
+struct YubiKeyWordReader: View {
+    @Binding var word: String
+    /// The key entry the chosen word came from, for the key list in Settings.
+    @Binding var registered: KeyWordDevice.Registered?
+    @State private var pin = ""
+    @State private var showPin = false
+    @State private var reading = false
+    @State private var found: [KeyWordDevice.Found] = []
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if found.isEmpty {
+                Text("Plug in the YubiKey that holds this wallet's 25th word. Type its PIN, then touch the key when it blinks.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Group {
+                        if showPin { TextField("The key's PIN", text: $pin).autocorrectionDisabled().font(.system(size: 14, design: .monospaced)) }
+                        else { SecureField("The key's PIN", text: $pin) }
+                    }
+                    .textFieldStyle(.roundedBorder).frame(width: 240)
+                    Button { showPin.toggle() } label: {
+                        Image(systemName: showPin ? "eye.slash" : "eye").foregroundStyle(Theme.gold)
+                    }
+                    .buttonStyle(.plain)
+                    .help(showPin ? "Hide the PIN" : "Show the PIN")
+                }
+                SecondaryButton(title: reading ? "Touch the key when it blinks…" : "Read from the YubiKey") { Task { await read() } }
+                    .frame(width: 260).disabled(reading || pin.isEmpty)
+            } else if found.count == 1 {
+                Label("Read from the key: the 25th word starting with \u{201C}\(first(found[0].word))\u{201D}.", systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.gold)
+            } else {
+                Text("This key holds \(found.count) 25th words. Pick the one on your paper:")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text)
+                ForEach(found.indices, id: \.self) { i in
+                    Button { choose(found[i]) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: word == found[i].word ? "largecircle.fill.circle" : "circle").foregroundStyle(Theme.gold)
+                            Text("Starts with \u{201C}\(first(found[i].word))\u{201D}").font(.system(size: 13))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if let problem { Text(problem).font(.system(size: 12)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+        }
+        .onDisappear { pin = ""; found = [] }
+    }
+
+    private func first(_ w: String) -> String { String(w.split(separator: " ").first ?? "") + " …" }
+
+    private func choose(_ f: KeyWordDevice.Found) { word = f.word; registered = f.registered }
+
+    private func read() async {
+        reading = true; problem = nil
+        defer { reading = false }
+        do {
+            let list = try await KeyWordDevice.read(pin: pin)
+            pin = ""; showPin = false
+            found = list
+            if list.count == 1 { choose(list[0]) } else { word = ""; registered = nil }
+        } catch { problem = String(describing: error) }
     }
 }

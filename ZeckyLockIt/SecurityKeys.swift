@@ -899,19 +899,32 @@ enum KeyWordDevice {
         return Registered(credentialID: made.id, userID: made.user, added: Date())
     }
 
+    /// One 25th word found on a key, with the entry that holds it.
+    struct Found { let word: String; let registered: Registered }
+
     /// The 25th words this key holds for Lock it (PIN and one touch).
-    static func read(pin: String, on dev: OpaquePointer) throws -> [String] {
-        var words: [String] = []
+    static func read(pin: String, on dev: OpaquePointer) throws -> [Found] {
+        var found: [Found] = []
         for s in try readSecrets(dev, pin: pin) {
             let key = [UInt8](s.blobKey)
             var out: UnsafeMutablePointer<UInt8>?
             var len = 0
             guard fido_dev_largeblob_get(dev, key, key.count, &out, &len) == FIDO_OK, let out else { continue }
             defer { memset(out, 0, len); free(out) }
-            if let word = try? KeyWordFormat.unwrap(Data(bytes: out, count: len), keyResult: s.keyResult) { words.append(word) }
+            if let word = try? KeyWordFormat.unwrap(Data(bytes: out, count: len), keyResult: s.keyResult) {
+                found.append(Found(word: word, registered: Registered(credentialID: s.id, userID: s.user, added: Date())))
+            }
         }
-        guard !words.isEmpty else { throw Failure(description: "This key holds no 25th word for Lock it.") }
-        return words
+        guard !found.isEmpty else { throw Failure(description: "This key holds no 25th word for Lock it.") }
+        return found
+    }
+
+    /// Reads from the one plugged-in key (PIN, touch once), off the main thread.
+    static func read(pin: String) async throws -> [Found] {
+        try await withKey { dev in
+            guard fido_dev_has_pin(dev) else { throw Failure(description: "This key has no PIN, so it holds no 25th word for Lock it.") }
+            return try read(pin: pin, on: dev)
+        }
     }
 
     /// Removes the copy and its credential from the key (PIN and touch).
