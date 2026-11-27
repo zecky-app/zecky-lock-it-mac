@@ -426,10 +426,11 @@ struct GoMaxButton: View {
     }
 
     /// The stop is near and the node is running: said on the coin too.
-    private var updateBefore: String? {
-        guard node.phase == .ready, case .soon(let date) = node.support else { return nil }
-        return "Node update coming · before \(GoMaxSupport.dateText(date))"
-    }
+    /// The coming stop is not shown on the button: there is nothing to do
+    /// (a Lock it update brings the next node first), and a notice only
+    /// raises questions. The Go Max page still says it; a stopped node
+    /// still shows "Needs an update" (owner, 27 Nov 2026).
+    private var updateBefore: String? { nil }
 
     private var badge: Color? {
         if node.disconnected || node.quietMinutes != nil || node.phase == .expired { return Theme.gold }
