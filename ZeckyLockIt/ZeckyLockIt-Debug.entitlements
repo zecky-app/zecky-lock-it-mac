@@ -10,8 +10,9 @@
 	<true/>
 	<key>com.apple.security.device.camera</key>
 	<true/>
-	<!-- Test 26 Nov 2026 (passphrase branch, debug only): may a sandboxed
-	     Lock it open a FIDO key directly? See docs/passphrase.md 6.2. -->
+	<!-- The 25th word on a YubiKey: Lock it talks to the key over USB
+	     (libfido2, raw HID). Without this the sandbox refuses the key.
+	     docs/passphrase.md 6.2. -->
 	<key>com.apple.security.device.usb</key>
 	<true/>
 	<key>com.apple.security.network.client</key>

@@ -285,7 +285,7 @@ struct YubiKeyWordSteps: View {
             } else {
                 step(1, "Write these 6 words on paper")
                 sixWords
-                Text("Use a different paper than your 24 words and keep it in a different place. Lose the key and this paper, and the Zcash in this wallet is gone.")
+                Text("Write them by hand; don't take a photo. Use a different paper than your 24 words and keep it in a different place. Lose the key and this paper, and the Zcash in this wallet is gone.")
                     .font(.system(size: 12)).foregroundStyle(Theme.gold)
                     .fixedSize(horizontal: false, vertical: true)
                 step(2, "Check your paper")

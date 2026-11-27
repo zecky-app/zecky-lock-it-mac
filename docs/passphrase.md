@@ -197,10 +197,10 @@ hmac-secret and largeBlob it passes to security keys: needs check.
 
 ### 6.4 The 25th word made by Lock it
 
-- Proposal: 6 words from the BIP39 English list, lowercase, one space between
-  (about 66 bits). Easy to write on paper and to type on a Keystone or in Cake
-  Wallet. 8 words (about 88 bits) if the owner wants more margin. Owner to
-  decide.
+- Decided (owner, 26 Nov 2026): 6 words from the BIP39 English list,
+  lowercase, one space between: the first 66 bits of 16 bytes from
+  `Entropy.secure`. Easy to write on paper and to type on a Keystone or in
+  Cake Wallet. Built: `KeyWordFormat.makeWord`.
 - It is one string, used as the BIP39 passphrase exactly as shown.
 
 ### 6.5 Wrapping
@@ -220,8 +220,10 @@ hmac-secret and largeBlob it passes to security keys: needs check.
 ### 6.6 PIN and touch
 
 - Every use (create, unlock, restore, add a spare): PIN and touch. User
-  verification "required". If the key has no PIN yet, Lock it says how to set
-  one first (needs check: whether macOS or libfido2 offers to set it).
+  verification "required". If the key has no PIN yet, Lock it sets a first
+  PIN in Settings › Security › YubiKey (libfido2 `fido_dev_set_pin`; built
+  and used on the owner's key, 26 Nov 2026). Lock it never changes an
+  existing PIN.
 - Daily unlocking of Lock it does not need the YubiKey: the 25th word is
   sealed on this Mac with the 24 words (section 4). The key is for restore,
   for adding a spare, and optionally for showing the 25th word again.
@@ -231,8 +233,9 @@ hmac-secret and largeBlob it passes to security keys: needs check.
 - Add a spare later: needs the 25th word in hand, from key 1 (PIN + touch) or
   from the paper; then the new key gets its own credential and its own copy.
 - Lost key: "Remove a key" forgets it in Lock it. The lost key still holds a
-  locked copy, behind its PIN (YubiKeys block after 8 wrong PINs: needs
-  check). Someone with that key, its PIN AND the 24 words could open the
+  locked copy, behind its PIN. Yubico: after 3 wrong PINs in a row the key
+  must be plugged in again; after 8 in a row the PIN is blocked and only a
+  reset helps, which wipes the key's FIDO2 logins [Y4]. Someone with that key, its PIN AND the 24 words could open the
   wallet. Safest after a loss: make a new wallet and move the Zcash.
 - Replace: add the new key, then remove the old one.
 - Removing the copy from a key that is still here: delete its credential
@@ -255,7 +258,15 @@ So another wallet can restore it with any CTAP 2.1 library:
   aad = "zecky.app/25th-word/v1") || tag (16)`.
 - The opened bytes are the BIP39 passphrase, as is. seed = BIP39(words, it);
   then ZIP 32 account 0, as any Zcash wallet does.
-- Test vector: to be added once the code exists (step 5).
+- Test vectors (`testTwentyFifthWordOnAKeyFormat`, also checked with
+  Python's `cryptography` on 26 Nov 2026):
+  - salt1 = `5937cbb7a9bae29589e6054a1b1b380e658a96e324f8149325ee554549d917b8`
+  - key result 32 × 0x01 → wrapping key
+    `52e08e7264e6210c6deb2b8a0d79d3ef8d795914b37a2c669ad9a54bbb7b6f39`
+  - word "abandon ability able about above absent", nonce 12 × 0x02 → copy
+    (68 bytes) `010202020202020202020202022552a8cdf8fc28fff8701385ef17b1e6e2ea62bd4721f93bf5977a7536d8f0fb5d40ffc6f26886d98e534c581d61d2e1112480b0cbd888`
+  - made word from bytes 00..08: "abandon amount liar amount expire adjust";
+    from 9 × 0xFF: "zoo zoo zoo zoo zoo zoo" (`testMadeTwentyFifthWord`).
 
 ## 7b. Escape-route test (26 Nov 2026, owner)
 
@@ -273,6 +284,25 @@ So another wallet can restore it with any CTAP 2.1 library:
   a payment is.
 - Keystone: not tested (owner chose to skip).
 
+## 7c. YubiKey test (26–27 Nov 2026, owner, YubiKey 5 firmware 5.7.1, macOS, debug build)
+
+On a TEST wallet on the key ring, no real Zcash:
+
+| Route | Result |
+|---|---|
+| Set a first PIN in Lock it | worked; 8 tries shown |
+| New wallet "Yes, with a YubiKey": 6 words, words 2 and 5 typed back, stored on the key | stored, read back, matches |
+| Remove the wallet, restore with 24 words + YubiKey (PIN, touch) | same transparent address: same wallet |
+| Check a key | showed the word by its first word and wallet name |
+| Copy to a spare, with the same key plugged in | refused: "This is the key the word came from" |
+| Remove from the key | removed; a second check found no 25th word |
+| Remove the wallet, restore with 24 words + the 6 paper words typed | same transparent address: same wallet |
+
+Not tested yet: a second key (copy to a spare, restore with the spare),
+another key brand, the release build (needs the USB entitlement), Windows.
+The shielded address differs after every restore by design (a fresh
+diversified address); the transparent address is the fixed check.
+
 ## 8. Risks and how the texts say it
 
 - Lose the 25th word (no paper, no key): the Zcash is gone. Said before
@@ -284,6 +314,10 @@ So another wallet can restore it with any CTAP 2.1 library:
 - Other wallets: the paper route depends on them taking a BIP39 passphrase;
   proven only after the escape-route test (step 3).
 - No claim of "first" anywhere.
+- A photo of the screen: Lock it asks macOS to keep the window out of
+  screenshots and screen sharing (`sharingType = .none`; whether every capture
+  tool honours it: needs check), but nothing stops a phone camera. The paper step says to write the
+  words down, not photograph them.
 
 ## 9. How Zecky works: what changes (only once built and tested)
 
@@ -298,6 +332,7 @@ So another wallet can restore it with any CTAP 2.1 library:
 - [Y1] Yubico, PRF extension: https://developers.yubico.com/WebAuthn/Concepts/PRF_Extension
 - [Y2] Yubico, Developer's guide to deriving keys with PRF: https://developers.yubico.com/WebAuthn/Concepts/PRF_Extension/Developers_Guide_to_PRF.html
 - [Y3] Yubico, CTAP2 hmac-secret deep dive: https://developers.yubico.com/WebAuthn/Concepts/PRF_Extension/CTAP2_HMAC_Secret_Deep_Dive.html
+- [Y4] Yubico, Understanding YubiKey PINs: https://support.yubico.com/hc/en-us/articles/4402836718866
 - [Y4] Yubico, PRF support on security keys: https://developers.yubico.com/Passkeys/Passkey_concepts/Security_key_capabilities/Pseudo-Random_Function_PRF_Support.html
 - [Y5] Yubico, YubiKey 5 applications and firmware: https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps.html
 - [C1] FIDO Alliance, CTAP 2.1 (RD 2021-03-09), §12.3 largeBlobKey, §12.5 hmac-secret: https://fidoalliance.org/specs/fido-v2.1-rd-20210309/fido-client-to-authenticator-protocol-v2.1-rd-20210309.html

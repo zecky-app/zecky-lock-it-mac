@@ -2,6 +2,28 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 15 (0.2.0, 27 Nov 2026)
+
+- **An optional 25th word.** When you create or add a wallet: "No", "Yes,
+  type my own", or "Yes, with a YubiKey". With a 25th word, the 24 words
+  alone open a different, empty wallet. It is the standard BIP39 passphrase:
+  restoring in Cake Wallet with the same words and 25th word gave the same
+  wallet. Restore asks "Does this wallet have a 25th word?".
+- **The 25th word on a YubiKey.** Lock it makes it (6 words), you write it
+  on paper and type words 2 and 5 back, then a locked copy goes on the key,
+  behind its PIN, and is read back before the wallet is made. Restore with
+  the 24 words plus the key, its PIN and a touch, or with the paper alone.
+  Tested on a YubiKey 5 (firmware 5.7.1); a second key not yet.
+- **Settings › Security › YubiKey**: set a first PIN on a key, check which
+  25th words a key holds, copy one to a spare key, remove one from a key.
+- **The 25th word is shown behind the lock**, under the 24 words, wherever
+  the 24 words are shown.
+- **How Zecky works** has a chapter on the 25th word.
+- Under the hood: libfido2 1.17.0, libcbor 0.14.1 and OpenSSL 3.5.9, built
+  from pinned sources by `scripts/build-fido.sh` and checked against
+  `FIDO/lib.sha256` on every build. The sandbox now allows USB, for the key.
+  The open format of the copy on the key is in `docs/passphrase.md`.
+
 ## Build 14 (0.2.0, 25 Nov 2026)
 
 - **Keystone and Cupcake as signing devices.** Pair either one over QR

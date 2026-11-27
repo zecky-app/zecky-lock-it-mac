@@ -1316,6 +1316,18 @@ struct HowItWorks: View {
             "Only Touch ID or your Mac password (and your Zecky code, if set) opens the seal. They are never synced, never in a backup, never written to a log and never sent anywhere. They are opened only to sign a payment or to show them to you, and let go straight after.",
             "Moving Lock it to the Trash does not remove the wallets. To remove everything, use Settings › Security › Erase everything first. The Zecky code, time lock, keys, address book and settings live on this Mac only and do not come back with a restore. So does which version of the terms you accepted, and when; it stays after Erase everything, and the terms are asked again only when they change.",
         ]),
+        Chapter(title: "The 25th word", icon: "plus.rectangle.on.rectangle", summary: "Optional. On paper, and on a YubiKey if you like.", essentials: [
+            "A 25th word is optional and off unless you choose it. With one, your 24 words alone open a different, empty wallet: the real one needs both.",
+            "Lose the 25th word and the Zcash in that wallet is gone. Nobody can recover it, not even Zecky. Keep it on a different paper than your 24 words.",
+            "Type your own, or let Lock it make one, 6 words, and keep a locked copy on a YubiKey, behind the key's PIN. The paper copy always works too.",
+        ], more: [
+            "It is the standard BIP39 passphrase, used exactly as typed: capitals and spaces count. Wallets that take a passphrase open the same wallet; tested with Cake Wallet.",
+            "On this Mac it is kept with its 24 words, behind the same lock, so daily use needs no YubiKey. The key is for restoring, for a spare, and to check what it holds.",
+            "On the key, the copy sits in the key's own storage and opens only with the key's PIN and a touch. The key holds no name, no address and no 24 words. To restore: the 24 words, then \u{201C}Yes, on my YubiKey\u{201D}, the PIN and a touch.",
+            "A key's PIN: after 3 wrong tries in a row, plug the key in again; after 8, the PIN is blocked and only a reset helps, which wipes the key's logins, including the copy. Nobody can show a forgotten PIN.",
+            "Settings › Security › YubiKey sets a first PIN, checks what a key holds, copies a 25th word to a spare key and removes it from a key. Lost a key? Someone would need that key, its PIN and your 24 words; the safest step is a new wallet and moving your Zcash there.",
+            "The format on the key is open and written down, so other wallets can read it too. Tested so far with one YubiKey 5 on this Mac.",
+        ]),
         Chapter(title: "Keys to the lock", icon: "key.fill", summary: "Up to four checks before Zcash leaves. You choose.", essentials: [
             "1 Opening Zecky, 2 Opening the lock (with an optional six-digit Zecky code), 3 Really open the lock?, 4 Security key.",
             "Showing your 24 words and erasing always ask, whatever you choose. Making a key stricter goes straight through; weakening one asks you first.",
@@ -1327,6 +1339,7 @@ struct HowItWorks: View {
             "The lock and the time lock cover the Zcash on this Mac. A wallet paired with a signing device (Cupcake or Keystone) keeps its key on that device, never on this Mac. Every payment from it is checked and signed there, over QR codes only: no cable, no Bluetooth. The Mac's lock and time lock do not stand in front of it; the device is the lock.",
             "After three wrong Zecky codes, each try waits longer, up to an hour. Lock it keeps that count itself, so it slows guessing in Lock it; the Secure Enclave checks the code. With a Lock it password instead of Touch ID, that password's strength is what protects your words: choose a long one.",
             "Every change is listed in Activity › The lock.",
+            "A YubiKey that keeps a 25th word is not one of these keys: it is a backup of that word (see The 25th word).",
         ]),
         Chapter(title: "Private by default", icon: "shield.lefthalf.filled", summary: "Amounts, senders and addresses stay hidden.", essentials: [
             "Receive shows a shielded address. Once it has been paid, a fresh one appears, so payments cannot be linked to each other.",
