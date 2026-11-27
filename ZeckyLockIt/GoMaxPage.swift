@@ -262,7 +262,7 @@ struct GoMaxPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else if case .soon(let date) = node.support, node.enabled || node.hasData {
-            Text("Go Max needs an update before \(GoMaxSupport.dateText(date)). This node version follows the chain up to block \(GoMaxSupport.stopHeightText); a newer Lock it brings the next one.")
+            Text("This node version follows the chain up to block \(GoMaxSupport.stopHeightText), about \(GoMaxSupport.dateText(date)). The next version comes with a Lock it update before then: nothing to do now. Your Zcash is not affected.")
                 .font(Theme.text(12)).foregroundStyle(Theme.gold)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -428,7 +428,7 @@ struct GoMaxButton: View {
     /// The stop is near and the node is running: said on the coin too.
     private var updateBefore: String? {
         guard node.phase == .ready, case .soon(let date) = node.support else { return nil }
-        return "Update before \(GoMaxSupport.dateText(date))"
+        return "Node update coming · before \(GoMaxSupport.dateText(date))"
     }
 
     private var badge: Color? {
