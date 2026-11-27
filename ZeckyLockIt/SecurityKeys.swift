@@ -919,6 +919,37 @@ enum KeyWordDevice {
         return found
     }
 
+    /// The zecky.app entries on this key (PIN, no touch), via credential management.
+    private static func entryIDs(_ dev: OpaquePointer, pin: String) throws -> [Data] {
+        guard let rk = fido_credman_rk_new() else { throw Failure(description: "No memory for the key's list.") }
+        var ref: OpaquePointer? = rk
+        defer { fido_credman_rk_free(&ref) }
+        let r = fido_credman_get_dev_rk(dev, relyingParty, rk, pin)
+        if r == FIDO_ERR_NO_CREDENTIALS { return [] }
+        guard r == FIDO_OK else { throw fail("Reading the key's list", r) }
+        return (0..<fido_credman_rk_count(rk)).compactMap { i in
+            guard let c = fido_credman_rk(rk, i), let id = fido_cred_id_ptr(c) else { return nil }
+            return Data(bytes: id, count: fido_cred_id_len(c))
+        }
+    }
+
+    /// Copies a 25th word to a spare key. Refuses the key it came from:
+    /// a second copy on the same key is no spare.
+    static func storeOnSpare(_ word: String, pin: String, notOn first: Data) async throws -> Registered {
+        try await withKey { dev in
+            guard fido_dev_has_pin(dev) else { throw Failure(description: "This key has no PIN yet. Set one above first.") }
+            if try entryIDs(dev, pin: pin).contains(first) {
+                throw Failure(description: "This is the key the word came from. Unplug it and plug in the spare.")
+            }
+            return try store(word, pin: pin, on: dev)
+        }
+    }
+
+    /// Removes one 25th word's copy from the plugged-in key (PIN, touch).
+    static func remove(_ registered: Registered, pin: String) async throws {
+        try await withKey { dev in try remove(registered, pin: pin, on: dev) }
+    }
+
     /// Reads from the one plugged-in key (PIN, touch once), off the main thread.
     static func read(pin: String) async throws -> [Found] {
         try await withKey { dev in
@@ -954,6 +985,13 @@ enum KeyWordKeys {
         if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key) }
     }
     static func erase() { UserDefaults.standard.removeObject(forKey: key) }
+    static func forget(_ credentialID: Data) {
+        let list = all.filter { $0.credentialID != credentialID }
+        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key) }
+    }
+    static func name(of credentialID: Data) -> String? {
+        all.first { $0.credentialID == credentialID }?.walletName
+    }
 }
 
 extension KeyWordDevice {

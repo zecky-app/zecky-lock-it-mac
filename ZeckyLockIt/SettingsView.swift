@@ -103,7 +103,7 @@ struct SettingsView: View {
             case nil: overview
             case .security?: pageBody { securityPage }
             case .viewKey?: pageBody { viewKeyPage }
-            case .yubiKey?: pageBody { YubiKeyPinCard() }
+            case .yubiKey?: pageBody { YubiKeyPinCard(); YubiKeyCopiesCard() }
             case .keys?: pageBody { keysPage }
             case .timeLock?: pageBody { timeLockPage }
             case .phrase?: pageBody { phrasePage }
@@ -182,7 +182,7 @@ struct SettingsView: View {
             row(.timeLock, "Time lock", "clock", TimeLock.isOn ? TimeLock.label(TimeLock.hours) : "Off")
             row(.phrase, "Recovery phrase", "doc.text.magnifyingglass", WalletVault.kind == .secureEnclave ? "Sealed in the Secure Enclave" : "In the Keychain")
             row(.viewKey, "Viewing key", "eye", "View")
-            row(.yubiKey, "YubiKey for the 25th word", "key.horizontal", "PIN")
+            row(.yubiKey, "YubiKey for the 25th word", "key.horizontal", KeyWordKeys.all.isEmpty ? "PIN" : "\(KeyWordKeys.all.count) on keys")
         }
         cameraCard
         eraseCard
@@ -1587,6 +1587,152 @@ struct YubiKeyPinCard: View {
             pin = ""; again = ""; showPin = false
             state = try await KeyWordDevice.pinState()
             done = true
+        } catch { problem = String(describing: error) }
+    }
+}
+
+/// Settings › Security › YubiKey: which 25th words sit on which key. Lock it
+/// keeps only a note (wallet name, date, entry ID), never the word. Check a
+/// key to see what it holds; from there copy a word to a spare key or remove
+/// it from this key. Every step needs the key's PIN and a touch.
+struct YubiKeyCopiesCard: View {
+    @State private var notes = KeyWordKeys.all
+    @State private var pin = ""
+    @State private var showPin = false
+    @State private var working: String?
+    @State private var found: [KeyWordDevice.Found] = []
+    @State private var problem: String?
+    @State private var done: String?
+    /// Copying to a spare: the word read from the first key, held only
+    /// until it is stored on the spare or the page closes.
+    @State private var copying: KeyWordDevice.Found?
+    @State private var confirmRemove: KeyWordDevice.Found?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("25th words on keys", systemImage: "key.horizontal.fill")
+                .font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
+                .labelStyle(GoldIconLabelStyle())
+            if notes.isEmpty {
+                Text("No 25th word is on a key yet. Choose \u{201C}Yes, with a YubiKey\u{201D} when you create a wallet.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(notes, id: \.credentialID) { n in
+                        HStack {
+                            Text(n.walletName ?? "A wallet").font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.text)
+                            Spacer()
+                            Text("added \(n.added.formatted(date: .abbreviated, time: .omitted)) · entry \(short(n.credentialID))")
+                                .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+                Text("This is Lock it's own note. A key itself holds no names: check a key to see what is on it.")
+                    .font(Theme.text(11)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider().overlay(Theme.line)
+            if let copying {
+                Text("Copy \u{201C}\(first(copying.word))\u{201D} to a spare key").font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
+                Text("Unplug the first key. Plug in the spare (it needs its own PIN: set it above). Type the spare's PIN, then touch it twice.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Plug in one key and type its PIN to see which 25th words it holds.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Group {
+                    if showPin { TextField("The key's PIN", text: $pin).autocorrectionDisabled().font(.system(size: 14, design: .monospaced)) }
+                    else { SecureField("The key's PIN", text: $pin) }
+                }
+                .textFieldStyle(.roundedBorder).frame(width: 240)
+                Button { showPin.toggle() } label: {
+                    Image(systemName: showPin ? "eye.slash" : "eye").foregroundStyle(Theme.gold)
+                }
+                .buttonStyle(.plain).help(showPin ? "Hide the PIN" : "Show the PIN")
+            }
+            HStack(spacing: 10) {
+                if copying != nil {
+                    SecondaryButton(title: working ?? "Store on the spare key") { Task { await storeOnSpare() } }
+                        .frame(width: 240).disabled(working != nil || pin.isEmpty)
+                    QuietButton(title: "Cancel") { copying = nil; pin = "" }.frame(width: 120)
+                } else {
+                    SecondaryButton(title: working ?? "Check a key") { Task { await check() } }
+                        .frame(width: 200).disabled(working != nil || pin.isEmpty)
+                }
+            }
+            if copying == nil, !found.isEmpty {
+                Text("This key holds:").font(Theme.text(12, weight: .semibold)).foregroundStyle(Theme.text)
+                ForEach(found.indices, id: \.self) { i in
+                    let f = found[i]
+                    HStack(spacing: 10) {
+                        Text("\u{201C}\(first(f.word))\u{201D}").font(.system(size: 13, design: .monospaced))
+                        Text(KeyWordKeys.name(of: f.registered.credentialID) ?? "not in Lock it's note")
+                            .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                        Spacer()
+                        Button("Copy to a spare key") { copying = f; found = []; pin = ""; done = nil }
+                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                        Button("Remove from this key") { confirmRemove = f }
+                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.red)
+                    }
+                }
+            }
+            if let done { Text(done).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).font(Theme.text(12)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true) }
+        }
+        .card(padding: 16)
+        .onDisappear { pin = ""; found = []; copying = nil }
+        .alert(removeTitle, isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })) {
+            Button("Cancel", role: .cancel) { confirmRemove = nil }
+            Button("Remove", role: .destructive) { if let f = confirmRemove { Task { await remove(f) } }; confirmRemove = nil }
+        } message: {
+            Text(removeMessage)
+        }
+    }
+
+    private func short(_ d: Data) -> String { d.prefix(3).map { String(format: "%02x", $0) }.joined() }
+    private func first(_ w: String) -> String { String(w.split(separator: " ").first ?? "") + " …" }
+
+    private var removeTitle: String { "Remove this 25th word from the key?" }
+    private var removeMessage: String {
+        guard let f = confirmRemove else { return "" }
+        let name = KeyWordKeys.name(of: f.registered.credentialID)
+        let others = KeyWordKeys.all.filter { $0.walletName == name && $0.credentialID != f.registered.credentialID && name != nil }
+        let base = "The copy is wiped from this key. Type the PIN and touch the key once more."
+        return others.isEmpty
+            ? base + " Lock it knows of no other key with this word: after this, only your paper copy opens the wallet."
+            : base + " Your other key keeps its copy."
+    }
+
+    private func check() async {
+        working = "Touch the key when it blinks…"; problem = nil; done = nil
+        defer { working = nil }
+        do { found = try await KeyWordDevice.read(pin: pin) }
+        catch { found = []; problem = String(describing: error) }
+    }
+
+    private func remove(_ f: KeyWordDevice.Found) async {
+        working = "Touch the key when it blinks…"; problem = nil; done = nil
+        defer { working = nil }
+        do {
+            try await KeyWordDevice.remove(f.registered, pin: pin)
+            KeyWordKeys.forget(f.registered.credentialID)
+            notes = KeyWordKeys.all
+            found.removeAll { $0.registered.credentialID == f.registered.credentialID }
+            done = "Removed from this key."
+        } catch { problem = String(describing: error) }
+    }
+
+    private func storeOnSpare() async {
+        guard let f = copying else { return }
+        working = "Touch the key when it blinks…"; problem = nil; done = nil
+        defer { working = nil }
+        do {
+            var registered = try await KeyWordDevice.storeOnSpare(f.word, pin: pin, notOn: f.registered.credentialID)
+            registered.walletName = KeyWordKeys.name(of: f.registered.credentialID) ?? "A wallet"
+            KeyWordKeys.add(registered)
+            notes = KeyWordKeys.all
+            copying = nil; pin = ""; showPin = false
+            done = "Stored on the spare key and read back: it matches."
         } catch { problem = String(describing: error) }
     }
 }
