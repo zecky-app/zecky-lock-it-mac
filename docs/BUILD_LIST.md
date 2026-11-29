@@ -1,20 +1,27 @@
 # Build list: what is still open
 
-Updated 25 Nov 2026, with build 14. Built and tested items leave the list;
+Updated 29 Nov 2026, with build 16. Built and tested items leave the list;
 what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
-## Before 5 December
+## Next (early December)
 
-- **Zakura's stop.** The node version inside Go Max (Zakura 1.8.9) stops at
-  block 3,643,309, about 5 Dec. Lock it already says so on the Go Max page,
-  and at the stop it keeps the node's data and asks before reading from a
-  public server (tested 25 Nov). It ships the Zakura release that moves the
-  stop the day it is out. See [NODE_UPDATES.md](NODE_UPDATES.md).
+- **OpenSSL 3.5.10** (security release, due 1 Dec): rebuild libfido2,
+  libcbor and OpenSSL with `scripts/build-fido.sh`, pin the new
+  `FIDO/lib.sha256`, ship in the next build.
 
 ## December
 
-- **NU 7.1** (expected mid-December): a second node update, and an engine
-  update if the upgrade needs one.
+- **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
+  (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
+  update if the upgrade needs one. Waiting for Zakura's release with the
+  activation heights. See [NODE_UPDATES.md](NODE_UPDATES.md).
+- **The spare YubiKey** (owner's second key on order): copy the 25th word to
+  the spare, restore with the spare. Then How Zecky works says "tested with
+  two keys", and only then the announcement, the open spec repo for other
+  wallets and the forum post ([passphrase.md](passphrase.md)).
+- **Windows: the 25th word and the YubiKey.** The typed 25th word as on Mac.
+  For the copy on the key, first research a route: libfido2's Windows Hello
+  path has no largeBlob. Same open format v1 as Mac.
 - **Internal security review, round 1**: one work package at a time, keys
   and sending first. Its report is published with 1.0. It is not an
   outside audit.
