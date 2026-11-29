@@ -11,12 +11,14 @@ Every Zakura release stops following the chain at a fixed block height, about
 updated before that height halts. So a new node version is due roughly every
 six weeks.
 
-**Next stop: height 3,643,309, about 5 Dec 2026.** Read from the code of both
-v1.8.5, v1.8.6 and v1.8.8 (checked 16 Nov 2026: v1.8.8 moved its
-`ESTIMATED_RELEASE_HEIGHT` to 3,575,919 but kept `MAINNET_EOS_HEIGHT` at
-3,643,309). The comment there says the date is fixed even when release
-preparation advances, so only a release that changes `MAINNET_EOS_HEIGHT`
-buys time. Warnings start three days before.
+**Next stop: height 3,660,343, about 10 Dec 2026** (Zakura v1.9.0,
+`MAINNET_EOS_HEIGHT` in `crates/zakurad/src/components/sync/end_of_support.rs`,
+checked 29 Nov 2026; `ESTIMATED_RELEASE_HEIGHT` 3,621,814). v1.8.5 to v1.8.9
+stopped at 3,643,309 (about 5 Dec). Zakura's main moved the stop with its own
+commit `4569ed0da` ("extend Mainnet support to December 10"), released in
+v1.9.0. NU 7.1 is on Zakura's main without activation heights and is not in
+v1.9.0: another node update follows in December. Warnings start three days
+before.
 
 Not checked: whether Zaino has a stop date of its own.
 
@@ -56,7 +58,7 @@ database to format 31.0.0, which older releases cannot open.
 
 | | Shipped now | Newest seen (16 Nov 2026) |
 |---|---|---|
-| Zakura | Lock it Mac: v1.8.9, commit `23b79de`, with `--features sprout`, from build 11 (builds 9 and 10: v1.8.8 without Sprout). Rock it: v1.8.5, commit `fe180bc` | v1.8.9, commit `23b79de`, released 16 Nov 2026; same stop height |
+| Zakura | Lock it Mac: v1.9.0, commit `78aecf4b`, with `--features sprout`, from build 16 (builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: v1.8.5, commit `fe180bc` | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
 | Zaino | branch `feat/nu7`, commit `aaf8122` (2 Nov 2026) + the two Rock it patches | `feat/nu7` still at `aaf8122`. Tag `zainod-0.10.2` (11 Oct 2026) predates NU7; not checked whether it follows the chain after NU7 |
 
 Sources: github.com/zakura-core/zakura, github.com/zingolabs/zaino.
@@ -72,6 +74,26 @@ Where each product pins them:
 
 Rock it and Lock it Mac ship the same two commits (exception, 16 Nov 2026: Lock it Mac build 9 took Zakura 1.8.8 before Rock it, and build 11 took 1.8.9, on the owner's call; 1.8.9 moves the database to format 31.0.0, so Rock it needs a Sprout build of its own before it follows). When this table changes,
 both change, Rock it first.
+
+## What 1.9.0 changes for Go Max (read in its code, 29 Nov 2026)
+
+- Database format 31 → 32, one way. On the owner's Go Max data (29 Nov 2026)
+  it opened, ran "old database version cleanup", caught up about 4,000
+  blocks and reached the tip: no resync. Backup before: an APFS clone
+  (`cp -cR`, Terminal needs Full Disk Access to read the container).
+- Network: post-quantum node IDs, ML-KEM handshake, ML-DSA-signed discovery,
+  v2 seeds, QUIC and the BPv1 block protocol are all part of P2P v2. On
+  Mainnet the default stays `legacy` (`P2pStack::resolve`), and Go Max pins
+  `p2p_stack = "legacy"`: none of it runs in Go Max. Seen with lsof: only
+  127.0.0.1 listeners (8232 RPC, 8233 P2P, 8234 metrics; zainod 8137), no UDP.
+- Config: every key Go Max writes still exists; the new ones are optional
+  (`push_relayed_blocks` defaults to false).
+- RPC for Zaino (feat/nu7 `aaf8122` + the two patches): no method removed
+  (one added, `getminermeshinfo`); `getblockchaininfo` and verbose `getblock`
+  gain an optional `nsmValueBalance`, which Zaino's lenient parser ignores.
+  Zaino has no version check. Seen working: balance, history, "Up to date".
+- Features: `sprout` unchanged. Needs Rust 1.97 or newer.
+- Hash of our build (stripped by gomax-helpers): see `GoMax/bin.sha256`.
 
 ## What 1.8.9 changes for Go Max (read in its code, 17 Nov 2026)
 

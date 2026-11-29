@@ -6,7 +6,8 @@
 #   scripts/gomax-helpers.sh
 #
 # Defaults are the builds with neutral paths (11 Nov 2026, see docs/GO_MAX.md):
-#   zakurad  ~/rockit-proto/release/bin/zakurad  Zakura v1.8.9 (23b79de), --features sprout
+#   zakurad  ~/rockit-proto/release/bin/zakurad  Zakura v1.9.0 (78aecf4b), --features sprout
+#            (29 Nov 2026 built into ~/rockit-proto/release-1.9.0; pass ZAKURAD=)
 #   zainod   ~/rockit-proto/release/bin/zainod   Zaino feat/nu7 aaf8122 + the two Rock it patches
 # Override with ZAKURAD=/path ZAINOD=/path.
 #

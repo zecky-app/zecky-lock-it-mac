@@ -1203,6 +1203,11 @@ final class AttestAsker: ObservableObject {
             }
         } catch let failure as AskFailure {
             status = failure.message
+        } catch is NWError {
+            // Tor closed the stream before the node answered (seen 27 Nov
+            // 2026 as "error 96 - No message available on STREAM"; a minute
+            // later the same check passed).
+            status = "Tor closed the connection before the node answered. It may be off, or still publishing its address: try again in a few minutes."
         } catch {
             status = "Could not reach it over Tor: \(error.localizedDescription)"
         }

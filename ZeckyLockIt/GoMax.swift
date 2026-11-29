@@ -168,8 +168,9 @@ enum GoMaxConfig {
 /// together with it (docs/NODE_UPDATES.md). Lock it says so two weeks ahead,
 /// and at the stop it asks: a public server, or wait. Never by itself.
 enum GoMaxSupport {
-    /// `MAINNET_EOS_HEIGHT` of Zakura v1.8.5 to v1.8.9: about Dec 5, 2026.
-    static let releaseStopHeight = 3_643_309
+    /// `MAINNET_EOS_HEIGHT` of Zakura v1.9.0 (end_of_support.rs): about Dec 10,
+    /// 2026. Was 3,643,309 (about Dec 5) for v1.8.5 to v1.8.9.
+    static let releaseStopHeight = 3_660_343
     /// The height Lock it goes by. In a debug build only, it can be moved to
     /// see the notice and the stop before the real date:
     ///   open "Zecky Lock it.app" --args -goMax.testStopHeight 3566000
