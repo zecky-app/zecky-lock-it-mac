@@ -20,6 +20,9 @@ v1.9.0. NU 7.1 is on Zakura's main without activation heights and is not in
 v1.9.0: another node update follows in December. Warnings start three days
 before.
 
+Both Lock it Mac (build 16) and Rock it (0.3.22) run v1.9.0 since 29 Nov 2026.
+Next: the NU 7.1 node update, in December, before 3,660,343.
+
 Not checked: whether Zaino has a stop date of its own.
 
 ## Sprout: build zakurad with `--features sprout` (17 Nov 2026)
@@ -58,7 +61,7 @@ database to format 31.0.0, which older releases cannot open.
 
 | | Shipped now | Newest seen (16 Nov 2026) |
 |---|---|---|
-| Zakura | Lock it Mac: v1.9.0, commit `78aecf4b`, with `--features sprout`, from build 16 (builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: official image `zakuracore/zakura:1.8.9` (checkpoint sync, no Sprout needed); 1.9.0 under way in the Rock it chat (29 Nov 2026) | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
+| Zakura | Lock it Mac: v1.9.0, commit `78aecf4b`, with `--features sprout`, from build 16 (builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
 | Zaino | branch `feat/nu7`, commit `aaf8122` (2 Nov 2026) + the two Rock it patches | `feat/nu7` still at `aaf8122`. Tag `zainod-0.10.2` (11 Oct 2026) predates NU7; not checked whether it follows the chain after NU7 |
 
 Sources: github.com/zakura-core/zakura, github.com/zingolabs/zaino.
