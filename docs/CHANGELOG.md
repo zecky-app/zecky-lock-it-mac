@@ -2,6 +2,22 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 16 (0.2.0, 29 Nov 2026)
+
+- **Go Max runs Zakura 1.9.0.** Its node now follows the chain up to block
+  3,660,343, about 10 Dec (1.8.9 stopped at 3,643,309, about 5 Dec). Your
+  node's data carries over: on our test Mac it opened, moved to Zakura's new
+  database format and caught up without starting again. The move is one
+  way: an older Lock it cannot open that data again.
+- **Private as before.** Zakura 1.9.0 brings a new peer-to-peer protocol
+  (post-quantum handshake, QUIC). On Mainnet it stays off by default, and Go
+  Max keeps the long-standing protocol: nothing new listens, everything stays
+  on this Mac (127.0.0.1), nobody can connect in.
+- **A further node update for NU 7.1 follows in December.**
+- Genuine node: plain words when Tor closes before the other node answers.
+- Under the hood: Zaino unchanged (feat/nu7 `aaf8122` + the two patches);
+  checked against 1.9.0's RPC. zakurad fingerprints updated.
+
 ## Build 15 (0.2.0, 27 Nov 2026)
 
 - **An optional 25th word.** When you create or add a wallet: "No", "Yes,
@@ -19,6 +35,8 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 - **The 25th word is shown behind the lock**, under the 24 words, wherever
   the 24 words are shown.
 - **How Zecky works** has a chapter on the 25th word.
+- The Go Max button no longer shows the coming node stop: there is nothing
+  to do. The Go Max page still says it.
 - Under the hood: libfido2 1.17.0, libcbor 0.14.1 and OpenSSL 3.5.9, built
   from pinned sources by `scripts/build-fido.sh` and checked against
   `FIDO/lib.sha256` on every build. The sandbox now allows USB, for the key.
