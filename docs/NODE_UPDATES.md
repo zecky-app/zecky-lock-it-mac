@@ -145,10 +145,14 @@ receiving worked.
 3. Build both programs with the home folder remapped. zakurad, with Sprout:
 
    ```
-   RUSTFLAGS="--remap-path-prefix=$HOME=/build" CFLAGS="-ffile-prefix-map=$HOME=/build" CXXFLAGS="-ffile-prefix-map=$HOME=/build" cargo install --locked --git https://github.com/zakura-core/zakura --tag v1.8.9 zakura --bin zakurad --features sprout --root ~/rockit-proto/release
+   RUSTFLAGS="--remap-path-prefix=$HOME=/build" CFLAGS="-ffile-prefix-map=$HOME=/build" CXXFLAGS="-ffile-prefix-map=$HOME=/build" cargo install --locked --git https://github.com/zakura-core/zakura --tag v1.9.0 zakura --bin zakurad --features sprout --root ~/rockit-proto/release-1.9.0
    ```
 
-   Then `scripts/check-sprout.sh ~/rockit-proto/release/bin/zakurad`.
+   Then `scripts/check-sprout.sh ~/rockit-proto/release-1.9.0/bin/zakurad`.
+   `gomax-helpers.sh` runs `strip -S` on it before pinning: the pin is of
+   the stripped file. This build is not reproducible (a random build folder,
+   issue #10); the fixed-folder build replacing it is in
+   [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
    Rock it: build its image with `FEATURES="default-release-binaries,sprout"`
    if it syncs with `checkpoint_sync = false`.
 4. Rock it on the owner's Umbrel first, with the owner's OK. Let it run for

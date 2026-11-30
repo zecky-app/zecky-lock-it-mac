@@ -17,6 +17,11 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## December
 
+- **Reproducible helpers** with the NU 7.1 node update (issue #10): zakurad,
+  zainod and arti from fixed folders with full path remapping, `strip -S`
+  as a written step, the Zaino patches in this repository, arti's build
+  written down. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
+
 - **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
   (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
   update if the upgrade needs one. Waiting for Zakura's release with the
@@ -45,3 +50,14 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 - Payment requests with a memo and a payment link; Lock it behind a payment
   service (CipherPay, BTCPay Server).
 - More signing devices that sign over QR codes.
+
+## Build tools per release
+
+| Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
+|---|---|---|---|---|---|---|
+| 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc commit `ac68faa2` (1.96.0: needs check) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
+
+Read from the shipped files (rustc commit hashes in the binaries) and the
+owner's Mac on 30 Nov 2026; the pinned FIDO libraries were rebuilt
+identically with these versions that day.
+

@@ -151,8 +151,8 @@ shows it:
    front of Zaino). An administrator on the Mac could record lo0 and read
    every request without touching any process. Options: TLS between Arti
    and the filter (a key made and kept by Lock it, its public half in the
-   signed statement, so the phone can pin it), or a Unix socket inside Lock
-   it's container if Arti can forward to one. To decide when building; one
+   signed statement, so the phone can pin it), or a Unix socket inside the
+   app's sandbox container if Arti can forward to one. To decide when building; one
    of the two before pairing ships.
 4. **Logs.** zainod and zakurad write logs into Lock it's folder. What they
    log is part of the audited code: no wallet addresses, transaction IDs or

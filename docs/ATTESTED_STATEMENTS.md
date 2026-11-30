@@ -211,8 +211,8 @@ off until switched on), Lock
 it starts Arti 2.8.0 (the Tor Project's Tor in Rust) inside its sandbox and
 publishes an onion service whose port 80 forwards to the challenge endpoint
 on 127.0.0.1:8139. The onion key is made on the first start and kept in
-Lock it's own folder, so the address stays the same. Arti is put into Debug
-builds only, after a check against its pinned SHA-256 (`GoMax/arti.sha256`);
+Lock it's own folder, so the address stays the same. Arti is put into every
+build, after a check against its pinned SHA-256 (`GoMax/arti.sha256`);
 `scripts/gomax-helpers.sh` refuses any helper that needs libraries outside
 macOS, because the sandbox blocks loading them (seen: a Homebrew liblzma;
 Arti is now built with `LZMA_API_STATIC=1`). Arti's log is GoMax/logs/arti.log
