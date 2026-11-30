@@ -101,7 +101,9 @@ openssl x509 -in Apple_App_Attestation_Root_CA.pem -noout -fingerprint -sha256
    verifier requires the CodeDirectory's SHA-256 to be the CDHash Apple
    attests in the answer, the first page and the entitlements to be the
    ones it hashes, and Apple's rpIdHash to be SHA-256 of the app ID in those
-   entitlements. `--app-id` is then optional (team and bundle ID are free).
+   entitlements. Since the team is free, one of `--reference`, `--cdhash`
+   or `--app-id` is required (issue #9): without one, any app that shows
+   its own code would pass, so the verifier refuses to run.
    With `--reference "<your build>.app"` it checks the answer runs exactly
    the code of your own build of the published source, whoever signed each
    (every page hash but the first, the code limit, the flags, the first

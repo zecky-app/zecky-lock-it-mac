@@ -102,7 +102,11 @@ fingerprint at this height.
   that code's identity (see "Rebuild and compare" below). Knowing which
   source it came from still means rebuilding the published source the same
   way and comparing. Lock it's own check says "same code as this Lock it"
-  when the answering node runs the code you run.
+  when the answering node runs the code you run. An answer from another
+  app ID (another team) is accepted only when it shows its code and that
+  code is this Lock it's own; it then says "same code, other signer"
+  (issue #9). `verify_statement.py` refuses to run without `--reference`,
+  `--cdhash` or `--app-id`.
 - **That the data came from Lock it's own node, as a fact anyone can check.**
   Lock it reads the node on 127.0.0.1:8232. Before attesting it checks that
   it found Go Max's ports free, started the `zakurad` inside Lock it on them,

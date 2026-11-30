@@ -210,6 +210,19 @@ struct StatementCheck {
         var counter: Int? = nil       // how many answers the key has signed
         var codeShown = false         // the answer carries its code identity, bound to Apple's CDHash (issue #2)
         var sameCode: Bool? = nil     // that code is this Lock it's own code (any signer)
+        var otherSigner = false       // another app ID, admitted because its code is this Lock it's (issue #9)
+    }
+
+    /// Which app may answer (issue #9). This Lock it's own app ID, as
+    /// before. Another app ID only when the answer shows its code and that
+    /// code is this Lock it's own code: the same program, built and signed
+    /// by someone else. Anything else is refused.
+    enum Admission: Equatable { case ownApp, sameCodeOtherSigner, refused(String) }
+    static func admission(signedAppID: String, expectedAppID: String, codeShown: Bool, sameCode: Bool?) -> Admission {
+        if signedAppID == expectedAppID { return .ownApp }
+        guard codeShown else { return .refused("another app, and it does not show its code") }
+        guard sameCode == true else { return .refused("another app, and not the same code as this Lock it") }
+        return .sameCodeOtherSigner
     }
 
     /// macOS: the access policy of the key in the security chip, in the leaf's
@@ -226,7 +239,10 @@ struct StatementCheck {
     /// `onion`: the address the answer was asked at. The signed answer must
     /// name exactly that address (a relay elsewhere is refused). Nil only
     /// for a statement read from a file.
-    static func check(_ data: Data, expectedAppID: String, challenge: String, onion: String? = nil) -> Result {
+    /// `reference`: the code another app ID must match; this Lock it's own
+    /// code when nil (tests pass their own).
+    static func check(_ data: Data, expectedAppID: String, challenge: String, onion: String? = nil,
+                      reference: CodeIdentity.Parts? = nil) -> Result {
         func no(_ why: String) -> Result {
             Result(genuine: false, reason: why, build: nil, cdhash: nil, nodeState: nil, height: nil, hasFingerprint: false)
         }
@@ -242,7 +258,8 @@ struct StatementCheck {
               client["v"] as? Int == 3, client["purpose"] as? String == StatementClientData.purpose,
               client["challenge"] as? String == challenge, json["challenge"] as? String == challenge
         else { return no("not an answer to this challenge") }
-        guard client["appId"] as? String == expectedAppID else { return no("another app") }
+        // Another app ID is decided at the end, once its code is checked (issue #9).
+        guard let signedAppID = client["appId"] as? String, !signedAppID.isEmpty else { return no("no signed app") }
         if let onion {
             guard client["onion"] as? String == onion.lowercased() else {
                 return no("the answer names another onion address than the one asked (a relay?)")
@@ -311,7 +328,7 @@ struct StatementCheck {
               let point = SecKeyCopyExternalRepresentation(key, nil) as Data?,
               Data(SHA256.hash(data: point)) == keyId,
               let publicKey = try? P256.Signing.PublicKey(x963Representation: point) else { return no("key does not match") }
-        let appHash = Data(SHA256.hash(data: Data(expectedAppID.utf8)))
+        let appHash = Data(SHA256.hash(data: Data(signedAppID.utf8)))
         guard attAuth.prefix(32) == appHash else { return no("key belongs to another app") }
         let aaguid = attAuth[attAuth.startIndex + 37 ..< attAuth.startIndex + 53]
         guard aaguid == Data("appattest".utf8) + Data(repeating: 0, count: 7) || aaguid == Data("appattestdevelop".utf8) else {
@@ -367,13 +384,15 @@ struct StatementCheck {
             guard let attested = facts["apple_cd_hash_hash_01"]?.bytesValue else {
                 return no("it shows its code, but Apple attests no CDHash")
             }
-            switch CodeIdentity.check(fields, cdhash: Data(attested), appID: expectedAppID) {
+            switch CodeIdentity.check(fields, cdhash: Data(attested), appID: signedAppID) {
             case .failure(let problem): return no(problem.reason)
             case .success(let parts):
                 codeShown = true
-                sameCode = CodeIdentity.current().map { CodeIdentity.sameCode(parts, $0) }
+                sameCode = (reference ?? CodeIdentity.current()).map { CodeIdentity.sameCode(parts, $0) }
             }
         }
+        let admitted = admission(signedAppID: signedAppID, expectedAppID: expectedAppID, codeShown: codeShown, sameCode: sameCode)
+        if case .refused(let why) = admitted { return no(why) }
         return Result(genuine: true, reason: "genuine",
                       build: facts["apple_bundle_version_01"]?.textValue,
                       cdhash: facts["apple_cd_hash_hash_01"]?.bytesValue.map { $0.map { String(format: "%02x", $0) }.joined() },
@@ -382,7 +401,7 @@ struct StatementCheck {
                           (try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any])?["height"] as? Int },
                       hasFingerprint: json["fingerprintJSON"] != nil,
                       attestedAt: attestedAt, keyId: keyIdText, counter: counter,
-                      codeShown: codeShown, sameCode: sameCode)
+                      codeShown: codeShown, sameCode: sameCode, otherSigner: admitted == .sameCodeOtherSigner)
     }
 
     /// The policy in the leaf's extension 1.2.840.113635.100.8.6:
@@ -1195,7 +1214,8 @@ final class AttestAsker: ObservableObject {
                 // No date: Apple dates its key certificates about a day back
                 // (seen 16 Nov 2026), so a date here would mislead.
                 let since = ""
-                let code = check.sameCode == true ? " · same code as this Lock it"
+                let code = check.otherSigner ? " · same code, other signer"
+                    : check.sameCode == true ? " · same code as this Lock it"
                     : check.sameCode == false ? " · other code than this Lock it" : ""
                 status = "Genuine ✓ Zecky Lock it\(build)\(code)\(since)\(summary). Saved \(name) in the logs folder; verify_statement.py --challenge \(challenge)\(height.map { " --height \($0)" } ?? "") gives a second opinion."
             } else {
@@ -1362,7 +1382,7 @@ struct GoMaxAttestCard: View {
     static let explanation: [(title: String, text: String)] = [
         ("Why", "Go Max is open source, so anyone can build a changed copy that looks the same from outside: one that hides a payment, gives a wrong chain, or logs which wallets ask about what. A wallet connecting to a node cannot tell the difference. With this on, your node can show it is Lock it, signed by the Zecky team, on a real Mac with System Integrity Protection on: Apple's App Attest, the security chip in this Mac, signs its answers. It does not yet prove which exact code runs, or what chain data the node was given; that is being worked on in the open. Each question carries a fresh random code, so an old answer cannot be passed off as new, and anyone can check an answer with the free, open-source verifier in Lock it's code, without asking Zecky."),
         ("Where it leads", "First your iPhone checking it talks to your own genuine node, then a verified mark other wallets can adopt. While this is tested it is off unless you switch it on; once proven, Go Max will do it by itself."),
-        ("What it proves, and what not", "That the answer comes from the Zecky team's app on a real Mac with its security on. Not yet which version or which source code: that needs builds anyone can reproduce, which is still to come."),
+        ("What it proves, and what not", "That the answer comes from Lock it on a real Mac with its security on: the Zecky team's app, or exactly the same code built and signed by someone else, which Lock it shows as \"same code, other signer\". Not yet which source code: that needs builds anyone can reproduce, which is still to come."),
         ("The switches", "Answer checks: this Mac answers such questions. Also over Tor: wallets and nodes can reach it through a private onion address, without learning where this Mac is. Check another node: you ask a node yourself."),
         ("What it does not do", "Nothing about your wallet is shared, and your node and your Zcash are not changed. Genuine node answers on its onion address only, never on the node's peer-to-peer port or this Mac's home internet address, so no one who asks can link your home address to it. Apple can: the key is set up from this Mac's internet address once, and the same key is in every answer. New address makes a new key."),
     ]

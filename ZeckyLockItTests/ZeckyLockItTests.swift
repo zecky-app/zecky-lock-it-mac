@@ -1537,6 +1537,43 @@ final class ZeckyLockItTests: XCTestCase {
         throw XCTSkip("No answer from a genuine node in GoMax/logs yet (older formats no longer count): check a node first.")
     }
 
+    // MARK: Issue #9: another signer only with the same code
+
+    /// #9: this Lock it's own app ID passes as before; another app ID only
+    /// when the answer shows its code and that code is this Lock it's code.
+    func testIssue9AdmissionRules() {
+        let own = "W2F7RNV886.app.zecky.lockit", other = "ABCDE12345.app.zecky.lockit"
+        XCTAssertEqual(StatementCheck.admission(signedAppID: own, expectedAppID: own, codeShown: false, sameCode: nil), .ownApp)
+        XCTAssertEqual(StatementCheck.admission(signedAppID: own, expectedAppID: own, codeShown: true, sameCode: false), .ownApp)
+        XCTAssertEqual(StatementCheck.admission(signedAppID: other, expectedAppID: own, codeShown: true, sameCode: true), .sameCodeOtherSigner)
+        XCTAssertEqual(StatementCheck.admission(signedAppID: other, expectedAppID: own, codeShown: true, sameCode: false),
+                       .refused("another app, and not the same code as this Lock it"))
+        XCTAssertEqual(StatementCheck.admission(signedAppID: other, expectedAppID: own, codeShown: false, sameCode: nil),
+                       .refused("another app, and it does not show its code"))
+    }
+
+    /// #9 on a real answer, seen by a checker with another app ID (as a Lock
+    /// it built and signed by someone else would see it): accepted with the
+    /// label when that checker's code is the answer's code, refused when it
+    /// is other code; with its own app ID nothing changes.
+    func testIssue9ARealAnswerSeenByAnotherSigner() throws {
+        let (data, challenge) = try localStatement()
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let shown = try XCTUnwrap(CodeIdentity.parts(fromJSON: try XCTUnwrap(json["codeIdentity"] as? [String: Any])))
+        let checker = "ABCDE12345.app.zecky.lockit"
+        let same = StatementCheck.check(data, expectedAppID: checker, challenge: challenge, reference: shown)
+        XCTAssertTrue(same.genuine, same.reason)
+        XCTAssertTrue(same.otherSigner)
+        var cd = shown.codeDirectory; cd[cd.endIndex - 1] ^= 1
+        let otherCode = CodeIdentity.Parts(codeDirectory: cd, page0: shown.page0, entitlements: shown.entitlements)
+        let refused = StatementCheck.check(data, expectedAppID: checker, challenge: challenge, reference: otherCode)
+        XCTAssertFalse(refused.genuine)
+        XCTAssertEqual(refused.reason, "another app, and not the same code as this Lock it")
+        let own = StatementCheck.check(data, expectedAppID: "W2F7RNV886.app.zecky.lockit", challenge: challenge, reference: otherCode)
+        XCTAssertTrue(own.genuine, own.reason)
+        XCTAssertFalse(own.otherSigner)
+    }
+
     // MARK: Andrew Miller's review (issues #4, #5), reproduced
 
     /// #5: a node that answers with hand-written JSON echoing the challenge

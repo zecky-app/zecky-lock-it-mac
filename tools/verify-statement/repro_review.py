@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Andrew Miller's review cases, run against one real answer.
 
-  python3 repro_review.py <answer.json> --challenge <c> --onion <asked .onion> [--reference "<your build>.app"]
+  python3 repro_review.py <answer.json> --challenge <c> --onion <asked .onion> (--reference "<your build>.app" | --app-id <team>.app.zecky.lockit)
 
 Makes a changed copy of the answer for each case, runs verify_statement.py on
 it, and prints one line per case: the original must pass, every changed copy
@@ -12,15 +12,20 @@ import argparse, base64, json, pathlib, subprocess, sys, tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-def run(data, args, onion=None):
+def run(data, args, onion=None, anchored=True):
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
         json.dump(data, f)
     cmd = [sys.executable, str(HERE / "verify_statement.py"), f.name, "--challenge", args.challenge,
            "--onion", onion or args.onion]
-    if args.reference:
+    if anchored and args.reference:
         cmd += ["--reference", args.reference]
-    out = subprocess.run(cmd, capture_output=True, text=True).stdout.strip().splitlines()
+    if anchored and args.app_id:
+        cmd += ["--app-id", args.app_id]
+    done = subprocess.run(cmd, capture_output=True, text=True)
     pathlib.Path(f.name).unlink()
+    if done.returncode == 2 and "say which Lock it you expect" in done.stderr:
+        return "REFUSED  no expected code given"
+    out = done.stdout.strip().splitlines()
     return out[-1] if out else "(no output)"
 
 
@@ -28,7 +33,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("answer"); p.add_argument("--challenge", required=True); p.add_argument("--onion", required=True)
     p.add_argument("--reference", default=None)
+    p.add_argument("--app-id", default=None)
     args = p.parse_args()
+    if not args.onion.strip().endswith(".onion"):
+        p.error("--onion is empty or not an onion address: set it first (the address you asked)")
+    if not (args.reference or args.app_id):
+        p.error("say which Lock it you expect: --reference \"<your build>.app\" or --app-id <team id>.app.zecky.lockit (issue #9)")
     original = json.loads(pathlib.Path(args.answer).read_text())
 
     def changed(fn):
@@ -49,6 +59,7 @@ def main():
 
     cases = [
         ("original answer", "PASS", original, None),
+        ("#9 no expected code given", "REFUSED", "noflags", None),
         ("#3 signed provenance edited (Lock it build 999-evil)", "FAIL",
          changed(lambda d: client(d, lambda c: c["lockIt"].update(build="999-evil"))), None),
         ("#3 unsigned copy added (node build 999-evil, top level)", "PASS",
@@ -64,10 +75,14 @@ def main():
     for name, want, data, onion in cases:
         if data is None:
             print(f"  --    {name}: not in this answer"); continue
-        got = run(data, args, onion)
+        got = run(original, args, onion, anchored=False) if data == "noflags" else run(data, args, onion)
         ok = got.startswith(want)
         bad += not ok
         print(f"  {'ok' if ok else 'WRONG':5} {name}: {got}")
+        if name == "original answer" and not ok:
+            # Every other case only means something when the original passes.
+            print("stopped: the original answer must pass first (check --challenge, --onion and --reference/--app-id)")
+            return 1
     print("all cases as expected" if not bad else f"{bad} case(s) not as expected")
     return 1 if bad else 0
 

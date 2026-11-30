@@ -376,8 +376,8 @@ def main():
     parser.add_argument("--height", type=int, default=None,
                         help="the block height you asked for (&height=H): the fingerprint must be for exactly this height")
     parser.add_argument("--app-id", default=None,
-                        help='the app you expect, "<team id>.<bundle id>", e.g. ABCDE12345.app.zecky.lockit; '
-                             'optional when the answer shows its code (then taken from its entitlements)')
+                        help='the app you expect, "<team id>.<bundle id>", e.g. ABCDE12345.app.zecky.lockit. '
+                             'One of --reference, --cdhash or --app-id is required')
     parser.add_argument("--reference", default=None,
                         help="your own build of the published source (the .app, or its program): "
                              "checks the answer runs exactly that code, whoever signed it")
@@ -402,6 +402,13 @@ def main():
         return 0
     if not args.statement:
         parser.error("a statement file is needed")
+    # Issue #9: since the team is free, the expected code is what pins an
+    # answer to Lock it. Without one of these, any app that shows its own
+    # code would pass, so the tool refuses to run.
+    if not (args.reference or args.cdhash or args.app_id):
+        parser.error("say which Lock it you expect: --reference \"<your build>.app\" (built from the published "
+                     "source; any signer), --cdhash <hex> (one exact build), or --app-id <team id>.app.zecky.lockit "
+                     "(one signer). Without one, a changed app could pass (issue #9).")
     data = json.loads(pathlib.Path(args.statement).read_text())
     shows_code = "codeIdentity" in data
     if args.app_id is None and not shows_code:
@@ -519,7 +526,9 @@ def main():
         print(f"FAIL  {error}")
         return 1
     if has_fingerprint:
-        print("PASS  genuine app, this fingerprint. (Not: that the fingerprint is right, or which code made it unless --reference or --cdhash was checked.)")
+        anchor = ("the code of your reference build" if args.reference else "the build with this CDHash" if args.cdhash
+                  else f"an app signed as {args.app_id} (not which code; pass --reference for that)")
+        print(f"PASS  genuine app, this fingerprint, checked against {anchor}. (Not: that the fingerprint is right.)")
     else:
         print("PASS  genuine app. (No chain fingerprint in this answer.)")
     return 0

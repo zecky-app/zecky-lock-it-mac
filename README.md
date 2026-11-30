@@ -54,7 +54,9 @@ and please report it privately.
   answers a fresh challenge with a statement signed through Apple's App
   Attest, which anyone can check with [tools/verify-statement](tools/verify-statement)
   and `--app-id W2F7RNV886.app.zecky.lockit`. A copy built by someone else
-  cannot pass as this app. An app can never vouch for itself on its own
+  cannot pass as this app. Lock it's own "Check another node" accepts a
+  copy signed by someone else only when its code is exactly this Lock it's
+  code, and then says "same code, other signer". An app can never vouch for itself on its own
   screen; check it from another device or with the verifier.
 
 The code is open (Apache-2.0), so anyone may build it. Only builds signed by
