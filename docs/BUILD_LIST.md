@@ -37,6 +37,12 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Before 1.0 (target January 2027)
 
+- **Look at Zero Indexer** (noted 30 Nov 2026, not read yet): described as
+  "an attested front-end" that keeps a wallet's IP from being tied to what
+  it sends or looks up (transaction broadcast, txid lookup). Check how it
+  compares with Go Max over Tor, Genuine node and phone pairing (issue #8)
+  before anything is decided. Link: https://t.co/yot1saD6Qk
+
 - Restore tests on another Mac, with and without Go Max.
 - A notarized download from zecky.app, with signed checksums and a "how to
   verify" page, next to TestFlight.

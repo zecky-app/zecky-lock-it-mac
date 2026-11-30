@@ -176,6 +176,78 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(PaymentRequest.isRequest("  ZCASH:u1abc"))
     }
 
+    /// Build 18: the batch screen's rows, lists and imports.
+    func testBatchRowsListsAndImports() throws {
+        let isAddress: (String) -> Bool = { $0.hasPrefix("u1") }
+        let names = ["Alice": "u1alice"]
+        let resolve: (String) -> String? = { names[$0] }
+        XCTAssertEqual(BatchRow.zip321(10_000), "0.0001")
+        XCTAssertEqual(BatchRow.zip321(100_000_000), "1")
+        XCTAssertEqual(BatchRow.zip321(123_456_789), "1.23456789")
+
+        // Rows → one request: names resolved, empty rows left out, notes as bytes.
+        let rows = [BatchRow(to: "Alice", amount: "0.5"), BatchRow(),
+                    BatchRow(to: "u1bob", amount: "0,25", note: "Thanks")]
+        let r = try BatchRow.request(rows, resolve: resolve, isAddress: isAddress)
+        XCTAssertEqual(r.payments.map(\.address), ["u1alice", "u1bob"])
+        XCTAssertEqual(r.amounts, [50_000_000, 25_000_000])
+        XCTAssertEqual(r.payments[1].memoBytes, Data("Thanks".utf8))
+        XCTAssertEqual(r.uri, "zcash:?address=u1alice&amount=0.5&address.2=u1bob&amount.2=0.25&memo.2=VGhhbmtz")
+
+        func refused(_ rows: [BatchRow], _ problem: BatchRow.Problem, line: UInt = #line) {
+            XCTAssertThrowsError(try BatchRow.request(rows, resolve: resolve, isAddress: isAddress), line: line) {
+                XCTAssertEqual($0 as? BatchRow.Problem, problem, line: line)
+            }
+        }
+        refused([BatchRow(), BatchRow()], .empty)
+        refused([BatchRow(to: "u1a", amount: "1"), BatchRow(to: "Bob", amount: "1")], .badAddress(2))
+        refused([BatchRow(to: "u1a", amount: "1"), BatchRow(to: "u1b", amount: "0")], .badAmount(2))
+        refused([BatchRow(to: "u1a", amount: "1,500")], .badAmount(1))
+        refused([BatchRow(to: "", amount: "1")], .noAddress(1))
+        refused([BatchRow(to: "u1a", amount: "1", note: String(repeating: "x", count: 513))], .longNote(1))
+        refused((0...50).map { BatchRow(to: "u1x\($0)", amount: "1") }, .tooMany(51))
+
+        // A pasted note that is not text goes through byte for byte, until changed.
+        let pasted = try XCTUnwrap(BatchRequest.from("zcash:?address=u1a&amount=1&memo=_w&address.2=u1b&amount.2=2"))
+        var back = BatchRow.rows(from: pasted)
+        XCTAssertEqual(back.map(\.amount), ["1", "2"])
+        XCTAssertEqual(try BatchRow.request(back, resolve: resolve, isAddress: isAddress).payments[0].memoBytes, Data([0xFF]))
+        back[0].note = "changed"
+        XCTAssertEqual(try BatchRow.request(back, resolve: resolve, isAddress: isAddress).payments[0].memoBytes, Data("changed".utf8))
+
+        // Lists: comma, semicolon (decimal comma allowed) or tab; header,
+        // empty and # lines skipped; a note may hold commas.
+        let list = "address,amount,note\nu1a, 0.5, March, thanks\n\n# skipped\nu1b;0,25\nu1c\t1\tTab note\n"
+        let imported = try BatchRow.importList(list)
+        XCTAssertEqual(imported.map(\.to), ["u1a", "u1b", "u1c"])
+        XCTAssertEqual(imported.map(\.amount), ["0.5", "0.25", "1"])
+        XCTAssertEqual(imported.map(\.note), ["March, thanks", "", "Tab note"])
+        XCTAssertEqual(try BatchRow.importList("\"u1a\",\"2\"").first?.amount, "2")
+        func refusedList(_ text: String, _ problem: BatchRow.Problem, line: UInt = #line) {
+            XCTAssertThrowsError(try BatchRow.importList(text), line: line) {
+                XCTAssertEqual($0 as? BatchRow.Problem, problem, line: line)
+            }
+        }
+        refusedList("u1a, 1\nu1b, abc", .line(2, "\"abc\" is not an amount in ZEC above zero."))
+        refusedList("u1a, 1\nu1b", .line(2, "it needs an address and an amount, like \"u1…, 0.25\"."))
+        // A decimal comma in a comma list is asked about, never read as a note.
+        refusedList("u1a, 1,5", .line(1, "\"1,5\" is unclear. Write the amount with a dot (1.5), or separate the columns with semicolons."))
+        refusedList("", .empty)
+
+        // Pasted at once into one field: only addresses (lines, spaces,
+        // commas), or a list with amounts; one address is not a list.
+        XCTAssertEqual(try BatchRow.pasted("u1a\nu1b\nu1c", isAddress: isAddress)?.map(\.to), ["u1a", "u1b", "u1c"])
+        XCTAssertEqual(try BatchRow.pasted("u1a u1b, u1c;u1d", isAddress: isAddress)?.count, 4)
+        XCTAssertEqual(try BatchRow.pasted("u1a, 0.1\nu1b, 0.2", isAddress: isAddress)?.map(\.amount), ["0.1", "0.2"])
+        XCTAssertNil(try BatchRow.pasted("u1a", isAddress: isAddress))
+        XCTAssertNil(try BatchRow.pasted("Alice", isAddress: isAddress))
+        XCTAssertThrowsError(try BatchRow.pasted((0...50).map { "u1x\($0)" }.joined(separator: "\n"), isAddress: isAddress)) {
+            XCTAssertEqual($0 as? BatchRow.Problem, .tooMany(51))
+        }
+        XCTAssertThrowsError(try BatchRow.pasted("u1a\nnot an address", isAddress: isAddress))
+        refusedList((0...50).map { "u1x\($0), 1" }.joined(separator: "\n"), .tooMany(51))
+    }
+
     /// Build 18: a request for several recipients is read in full, every
     /// field checked, or refused as a whole; never paid in part.
     func testBatchRequestsAreReadInFullOrRefused() throws {

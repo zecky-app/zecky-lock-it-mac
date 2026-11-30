@@ -629,6 +629,28 @@ struct SettingsView: View {
                 SecondaryButton(title: "Watch a wallet") { model.sheet = .watchAdd }.frame(width: 200)
             }
         }
+        card("Pay several recipients", icon: "person.3") {
+            Text("Pay up to \(BatchRequest.maxPayments) recipients in one transaction: a team, bounties, payroll. Type them, pick them from the address book, or import a list from a spreadsheet: one payment per line, address, amount in ZEC and an optional note.")
+                .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Every row is checked, and the receipt shows each one before anything is sent. All of them are paid, or none.")
+                .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if !model.lockOpen {
+                    Text("Open the lock first, on the main screen.").font(Theme.text(12)).foregroundStyle(Theme.gold)
+                } else if model.isWatchSelected || model.isSealedSelected {
+                    Text("Paid with Lock it's own key: choose a wallet of this Mac.").font(Theme.text(12)).foregroundStyle(Theme.gold)
+                }
+                Spacer()
+                SecondaryButton(title: "Pay several recipients…") {
+                    model.sendStartsWithSeveral = true
+                    model.sheet = .send
+                }
+                .frame(width: 220)
+                .disabled(!model.lockOpen || model.isWatchSelected || model.isSealedSelected)
+            }
+        }
         viewKeyPage
         card("Bookkeeping", icon: "tablecells") {
             Text("Save every payment of \(model.engine.currentTag.map { "the wallet \($0.name)" } ?? "this wallet") as a CSV file: date, direction, amount, fee, status, block, memo and transaction ID. It opens in Numbers or Excel.")
@@ -974,7 +996,7 @@ struct SettingsView: View {
         case .viewKey?: return "Read-only access to a wallet."
         case .yubiKey?: return "A PIN on the key, before it can hold a 25th word."
         case .addressBook?: return "Addresses you send to often, picked by name."
-        case .business?: return "For a shop or a business: watch a wallet, share a viewing key, export payments."
+        case .business?: return "For a shop or a business: pay several recipients at once, watch a wallet, share a viewing key, export payments."
         case .display?: return "How Lock it looks on this Mac."
         case .network?: return "Where Lock it gets the Zcash chain from."
         case .goMax?: return "Your own Zcash node, on this Mac."

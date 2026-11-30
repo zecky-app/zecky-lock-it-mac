@@ -444,3 +444,152 @@ struct BatchRequest: Equatable {
         return "zcash:?" + fields.joined(separator: "&")
     }
 }
+
+/// One row of the batch screen in Send: who (an address or a saved name),
+/// how much in ZEC, and an optional private note.
+struct BatchRow: Identifiable, Equatable {
+    let id = UUID()
+    var to = ""
+    var amount = ""
+    var note = ""
+    /// A note from a pasted request that is not text: kept byte for byte
+    /// for as long as the note is not changed here.
+    var noteBytes: Data? = nil
+
+    var isEmpty: Bool {
+        to.trimmingCharacters(in: .whitespaces).isEmpty && amount.trimmingCharacters(in: .whitespaces).isEmpty && note.isEmpty
+    }
+
+    /// The rows of a pasted request, to check or change before paying.
+    static func rows(from batch: BatchRequest) -> [BatchRow] {
+        zip(batch.payments, batch.amounts).map { p, z in
+            BatchRow(to: Contacts.name(for: p.address) ?? p.address, amount: zip321(z),
+                     note: p.memo ?? "", noteBytes: p.memoBytes)
+        }
+    }
+
+    /// 10,000 zatoshi → "0.0001": ZEC as a ZIP-321 request writes it.
+    static func zip321(_ zatoshi: Int64) -> String {
+        var fraction = String(zatoshi % 100_000_000)
+        fraction = String(repeating: "0", count: 8 - fraction.count) + fraction
+        while fraction.hasSuffix("0") { fraction.removeLast() }
+        return String(zatoshi / 100_000_000) + (fraction.isEmpty ? "" : "." + fraction)
+    }
+
+    enum Problem: Error, Equatable, CustomStringConvertible {
+        case empty, tooMany(Int), noAddress(Int), badAddress(Int), badAmount(Int), longNote(Int), line(Int, String)
+        var description: String {
+            switch self {
+            case .empty: return "Add at least one recipient."
+            case .tooMany(let n): return "That is \(n) recipients; Lock it pays at most \(BatchRequest.maxPayments) in one go. Nothing was added."
+            case .noAddress(let n): return "Recipient \(n) has no address."
+            case .badAddress(let n): return "Recipient \(n) is not a valid Zcash address or a saved name."
+            case .badAmount(let n): return "Recipient \(n): enter the amount in ZEC as a number above zero, like 0.25 (at most 8 decimals)."
+            case .longNote(let n): return "Recipient \(n): the private note is too long (at most 512 bytes)."
+            case .line(let n, let why): return "Line \(n) of the list: \(why) Nothing was added."
+            }
+        }
+    }
+
+    /// What is wrong with this row, if anything; nil for an empty row.
+    /// `resolve` turns a saved name into its address; `isAddress` says
+    /// whether text is a valid Zcash address.
+    static func problem(_ row: BatchRow, number: Int, resolve: (String) -> String?,
+                        isAddress: (String) -> Bool) -> Problem? {
+        if row.isEmpty { return nil }
+        let to = row.to.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !to.isEmpty else { return .noAddress(number) }
+        guard resolve(to) != nil || isAddress(to) else { return .badAddress(number) }
+        guard let z = AmountInput.zec(row.amount), z > 0 else { return .badAmount(number) }
+        if row.note.utf8.count > 512 { return .longNote(number) }
+        return nil
+    }
+
+    /// The request the rows make, empty rows left out; every row checked.
+    static func request(_ rows: [BatchRow], resolve: (String) -> String?,
+                        isAddress: (String) -> Bool) throws -> BatchRequest {
+        let filled = rows.filter { !$0.isEmpty }
+        guard !filled.isEmpty else { throw Problem.empty }
+        guard filled.count <= BatchRequest.maxPayments else { throw Problem.tooMany(filled.count) }
+        var payments: [PaymentRequest] = []
+        for (i, row) in filled.enumerated() {
+            if let problem = problem(row, number: i + 1, resolve: resolve, isAddress: isAddress) { throw problem }
+            let to = row.to.trimmingCharacters(in: .whitespacesAndNewlines)
+            let address = resolve(to) ?? to
+            let note = row.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            // A pasted note that is not text stays exactly as it came, as
+            // long as it was not changed here.
+            let bytes: Data? = row.noteBytes.flatMap { PaymentRequest.memoText($0) == row.note ? $0 : nil }
+                ?? (note.isEmpty ? nil : Data(note.utf8))
+            payments.append(PaymentRequest(address: address, amount: zip321(AmountInput.zec(row.amount)!),
+                                           memo: bytes.map(PaymentRequest.memoText), label: nil, memoBytes: bytes))
+        }
+        return BatchRequest(payments)
+    }
+
+    /// Several recipients pasted at once into one field: a list with
+    /// amounts (one payment per line, as `importList`), or only addresses,
+    /// one per line or separated by spaces, commas or semicolons. Nil when
+    /// the text is one recipient; a list that cannot be read throws.
+    static func pasted(_ text: String, isAddress: (String) -> Bool) throws -> [BatchRow]? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = t.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let tokens = t.components(separatedBy: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;")))
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }.filter { !$0.isEmpty }
+        // Only addresses: each becomes a row, amounts to fill in (or Same amount).
+        if tokens.count > 1, tokens.allSatisfy(isAddress) {
+            guard tokens.count <= BatchRequest.maxPayments else { throw Problem.tooMany(tokens.count) }
+            return tokens.map { BatchRow(to: $0) }
+        }
+        // Several lines with amounts: read as a list, every line or none.
+        if lines.count > 1 { return try importList(t) }
+        return nil
+    }
+
+    /// A list from a spreadsheet or typed by hand: one payment per line,
+    /// "address, amount, note" (the note is optional and may hold commas).
+    /// Tab or semicolon also separate; then the amount may use a decimal
+    /// comma. A first line naming the columns, empty lines and lines
+    /// starting with # are skipped. One bad line refuses the whole list.
+    static func importList(_ text: String) throws -> [BatchRow] {
+        var rows: [BatchRow] = []
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
+        for (i, raw) in lines.enumerated() {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            if rows.isEmpty && i == lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
+                && line.lowercased().contains("address") { continue }
+            let separator: Character = line.contains("\t") ? "\t" : (line.contains(";") ? ";" : ",")
+            let fields = line.split(separator: separator, maxSplits: 2, omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
+            guard fields.count >= 2, !fields[0].isEmpty else {
+                throw Problem.line(i + 1, "it needs an address and an amount, like \"u1…, 0.25\".")
+            }
+            let amount = fields[1]
+            guard !(separator == "," && amount.contains(",")),
+                  let z = AmountInput.zec(amount), z > 0 else {
+                throw Problem.line(i + 1, "\"\(amount)\" is not an amount in ZEC above zero.")
+            }
+            let note = fields.count > 2 ? fields[2] : ""
+            // "u1…, 1,5" could be 1.5 ZEC, or 1 ZEC with the note "5":
+            // asked, never guessed.
+            if separator == ",", !amount.contains("."), !note.isEmpty, note.allSatisfy(\.isNumber) {
+                throw Problem.line(i + 1, "\"\(amount),\(note)\" is unclear. Write the amount with a dot (\(amount).\(note)), or separate the columns with semicolons.")
+            }
+            guard note.utf8.count <= 512 else { throw Problem.line(i + 1, "the note is longer than 512 bytes.") }
+            rows.append(BatchRow(to: fields[0], amount: zip321(z), note: note))
+        }
+        guard !rows.isEmpty else { throw Problem.empty }
+        guard rows.count <= BatchRequest.maxPayments else { throw Problem.tooMany(rows.count) }
+        return rows
+    }
+}
+
+extension Contacts {
+    /// The address saved under this name (any case), for the batch screen.
+    static func address(named name: String) -> String? {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return all.first { $0.name.caseInsensitiveCompare(n) == .orderedSame }?.address
+    }
+}

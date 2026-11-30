@@ -354,7 +354,11 @@ struct HomeView: View {
         .sheet(item: sheetBinding, onDismiss: { model.sheetClosed() }) { sheet in
             switch sheet {
             case .receive, .activity, .sync, .holding: EmptyView()
-            case .send: SendView(engine: engine, prices: prices, opened: model.opened, signing: { model.signing = $0 }, onReleased: { model.released = true }) { model.sheet = nil }
+            case .send: SendView(engine: engine, prices: prices, opened: model.opened, startsWithSeveral: model.sendStartsWithSeveral,
+                                 signing: { model.signing = $0 }, onReleased: { model.released = true }) {
+                model.sendStartsWithSeveral = false
+                model.sheet = nil
+            }
             case .settings: SettingsView(model: model, prices: prices) { model.sheet = nil }
             case .ironwood: IronwoodSheet(model: model, engine: engine, kind: .ironwood) { model.sheet = nil }
             case .lockIn: IronwoodSheet(model: model, engine: engine, kind: .lockIn) { model.sheet = nil }

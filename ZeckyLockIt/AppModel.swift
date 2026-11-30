@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
         var isPanel: Bool { self == .sync || self == .activity || self == .receive || self == .holding }
     }
     @Published var sheet: Sheet?
+    /// Send opens on several recipients (Settings › Business); reset on close.
+    var sendStartsWithSeveral = false
     /// Open Settings straight at a page (for "Choose another server").
     var settingsPage: SettingsView.Page?
     func openNetworkSettings() { settingsPage = .network; sheet = .settings }

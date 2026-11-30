@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import ZcashLightClientKit
 
 /// Release Zcash: recipient and amount, then a receipt of every number
@@ -27,9 +28,12 @@ struct SendView: View {
     let signing: (Bool) -> Void
 
     let onReleased: () -> Void
+    let startsWithSeveral: Bool
 
-    init(engine: WalletEngine, prices: PriceFeed, opened: StoredWallet?, signing: @escaping (Bool) -> Void,
+    init(engine: WalletEngine, prices: PriceFeed, opened: StoredWallet?, startsWithSeveral: Bool = false,
+         signing: @escaping (Bool) -> Void,
          onReleased: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.startsWithSeveral = startsWithSeveral
         self.engine = engine
         self.prices = prices
         self.signing = signing
@@ -44,7 +48,8 @@ struct SendView: View {
             switch stage {
             case .compose:
                 SendComposer(engine: engine, prices: prices, purpose: .lock, account: nil,
-                             plan: $plan, problem: $problem, reviewNote: lockNote) { plan in
+                             plan: $plan, problem: $problem, reviewNote: lockNote,
+                             startsWithSeveral: startsWithSeveral) { plan in
                     Task { await send(plan) }
                 }
             case .sending:
@@ -185,6 +190,8 @@ struct SendComposer: View {
     @Binding var plan: WalletEngine.SendPlan?
     @Binding var problem: String?
     var reviewNote: String? = nil
+    /// Opened from Settings › Business › Pay several recipients.
+    var startsWithSeveral = false
     let onConfirm: (WalletEngine.SendPlan) -> Void
 
     @State private var to = ""
@@ -202,9 +209,14 @@ struct SendComposer: View {
     @State private var memo = ""
     @State private var showBook = false
     @State private var notUpToDate = false
-    /// A pasted request for several recipients (build 18): paid in one
-    /// transaction, all or nothing. Only with Lock it's own key.
-    @State private var batch: BatchRequest?
+    /// Several recipients (build 18): typed, picked, imported or pasted
+    /// rows, paid in one transaction, all or nothing. Only with Lock it's
+    /// own key. Nil shows the form for one recipient.
+    @State private var rows: [BatchRow]?
+    @State private var showMultiBook = false
+    @State private var showSameAmount = false
+    @State private var sameAmount = ""
+    @State private var openNotes: Set<UUID> = []
 
     private var spendable: Int64 { engine.spendable(of: account) }
     /// Zcash already in the wallet but not yet usable: it waits for its
@@ -220,9 +232,10 @@ struct SendComposer: View {
     var body: some View {
         Group {
             if let plan { if let b = plan.batch { batchReview(plan, b) } else { review(plan) } }
-            else if let batch { batchForm(batch) }
+            else if rows != nil { batchEditor }
             else { form }
         }
+        .onAppear { if startsWithSeveral && purpose == .lock && rows == nil { startSeveral() } }
         // Checked again with every new block, so the note goes away as soon
         // as the earlier payment is in one.
         .task(id: engine.walletHeight) { waiting = await engine.hasWaitingPayment(from: account) }
@@ -244,6 +257,14 @@ struct SendComposer: View {
                 HStack(spacing: 10) {
                     fieldLabel("TO")
                     Spacer()
+                    if purpose == .lock {
+                        Button { startSeveral() } label: {
+                            Label("Several recipients", systemImage: "person.3")
+                                .font(Theme.text(11, weight: .medium)).foregroundStyle(Theme.gold)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Pay up to \(BatchRequest.maxPayments) recipients in one transaction")
+                    }
                     if let name = Contacts.name(for: to) {
                         Label(name, systemImage: "checkmark.seal.fill")
                             .font(Theme.text(11, weight: .semibold)).foregroundStyle(Theme.green)
@@ -455,18 +476,72 @@ struct SendComposer: View {
 
     // MARK: Several recipients (build 18)
 
-    /// The pasted request, every payment on its own row, before pricing.
-    private func batchForm(_ batch: BatchRequest) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+    private static func resolve(_ text: String) -> String? { Contacts.address(named: text) }
+    private static func isAddress(_ text: String) -> Bool { Contacts.isValid(text) }
+
+    private func startSeveral() {
+        problem = nil
+        var start: [BatchRow] = []
+        // What was already typed becomes the first row.
+        let typed = to.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty || !amountText.isEmpty {
+            start.append(BatchRow(to: Contacts.name(for: typed) ?? typed,
+                                  amount: !fiat && unit == .zec ? amountText : "", note: memo))
+        }
+        while start.count < 2 { start.append(BatchRow()) }
+        withAnimation(.easeInOut(duration: 0.2)) { rows = start }
+    }
+
+    private var filledRows: [BatchRow] { (rows ?? []).filter { !$0.isEmpty } }
+    private var rowsTotal: Int64 { filledRows.compactMap { AmountInput.zec($0.amount) }.reduce(0, +) }
+
+    /// Several recipients: one row per payment, checked while typing.
+    private var batchEditor: some View {
+        let count = rows?.count ?? 0
+        return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    fieldLabel("PAYMENT REQUEST")
+                    fieldLabel("SEVERAL RECIPIENTS")
                     Spacer()
-                    Text("\(batch.payments.count) recipients").font(Theme.text(12, weight: .semibold)).foregroundStyle(Theme.gold)
+                    Text("\(filledRows.count) of at most \(BatchRequest.maxPayments) · ZEC")
+                        .font(Theme.text(11, weight: .medium)).foregroundStyle(Theme.muted)
                 }
-                batchRows(batch)
-                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
-                receiptRow("They receive in total", exactMoney(batch.total), strong: true)
+                Group {
+                    if count <= 4 {
+                        rowEditors
+                    } else {
+                        ScrollView { rowEditors }.frame(height: 210)
+                    }
+                }
+                HStack(spacing: 14) {
+                    toolButton("Add", "plus") {
+                        withAnimation(.easeInOut(duration: 0.15)) { rows?.append(BatchRow()) }
+                    }
+                    .disabled(count >= BatchRequest.maxPayments)
+                    toolButton("From address book", "person.crop.circle") { showMultiBook = true }
+                        .disabled(Contacts.all.isEmpty)
+                        .popover(isPresented: $showMultiBook, arrowEdge: .bottom) {
+                            MultiBookPicker { picked in
+                                showMultiBook = false
+                                addRows(picked.map { BatchRow(to: $0.name) })
+                            }
+                        }
+                    toolButton("Same amount", "equal") { showSameAmount = true }
+                        .popover(isPresented: $showSameAmount, arrowEdge: .bottom) { sameAmountPopover }
+                    Menu {
+                        Button("From a file (CSV or text)…") { importFromFile() }
+                        Button("From the clipboard") { importText(NSPasteboard.general.string(forType: .string) ?? "") }
+                    } label: {
+                        Label("Import list", systemImage: "square.and.arrow.down")
+                            .font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                    }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .tint(Theme.gold).foregroundStyle(Theme.gold)
+                    .help("One payment per line: address, amount in ZEC, note (optional)")
+                    Spacer()
+                }
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 2)
+                receiptRow("They receive in total", exactMoney(rowsTotal), strong: true)
                 Text("\(Amount.text(spendable, unit)) available" + fromWallet.map { " in \($0.name)" }.orEmpty + ". The fee is on the next screen.")
                     .font(Theme.text(12)).foregroundStyle(Theme.muted)
             }
@@ -480,20 +555,182 @@ struct SendComposer: View {
             if let problem { note(problem, Theme.red) }
             Spacer(minLength: 0)
             HStack {
-                QuietButton(title: "Clear") {
-                    withAnimation(.easeInOut(duration: 0.2)) { self.batch = nil }
+                QuietButton(title: "One recipient") {
+                    withAnimation(.easeInOut(duration: 0.2)) { rows = nil }
                     problem = nil
                 }
-                .frame(width: 140)
+                .frame(width: 160)
                 Spacer()
                 PrimaryButton(title: working ? "Checking…" : "Check",
-                              enabled: !working && engine.status == .upToDate && !engine.hasUndelivered) {
-                    Task { await makeBatchPlan(batch) }
+                              enabled: !working && engine.status == .upToDate && !engine.hasUndelivered && !filledRows.isEmpty) {
+                    Task { await makeBatchPlan() }
                 }
                 .frame(width: 180)
                 .keyboardShortcut(.defaultAction)
             }
         }
+    }
+
+    private var rowEditors: some View {
+        VStack(spacing: 6) {
+            ForEach(Array((rows ?? []).enumerated()), id: \.element.id) { i, row in
+                rowEditor(i, row)
+            }
+        }
+    }
+
+    private func binding(_ id: UUID, _ key: WritableKeyPath<BatchRow, String>) -> Binding<String> {
+        Binding(get: { rows?.first { $0.id == id }?[keyPath: key] ?? "" },
+                set: { value in
+                    guard let i = rows?.firstIndex(where: { $0.id == id }) else { return }
+                    // Several addresses (or a list) pasted into one "who"
+                    // field become rows of their own, from this row on.
+                    if key == \BatchRow.to, value.count > 60 || value.contains("\n") {
+                        do {
+                            if let new = try BatchRow.pasted(value, isAddress: Self.isAddress) {
+                                spread(new, at: i)
+                                return
+                            }
+                        } catch {
+                            problem = String(describing: error)
+                            return
+                        }
+                    }
+                    rows?[i][keyPath: key] = value
+                    problem = nil
+                })
+    }
+
+    /// Puts pasted rows in place of row `i` and the empty rows after it;
+    /// never past the limit (then nothing changes and the screen says why).
+    private func spread(_ new: [BatchRow], at i: Int) {
+        guard var current = rows else { return }
+        let keptAmount = current[i].amount
+        current.remove(at: i)
+        var after = Array(current[i...]).filter { !$0.isEmpty }
+        let before = Array(current[..<i])
+        let filled = before.filter { !$0.isEmpty }.count + new.count + after.count
+        guard filled <= BatchRequest.maxPayments else {
+            problem = BatchRow.Problem.tooMany(filled).description
+            return
+        }
+        var placed = new
+        // An amount typed before pasting goes to every pasted address.
+        if !keptAmount.isEmpty { for j in placed.indices where placed[j].amount.isEmpty { placed[j].amount = keptAmount } }
+        if after.isEmpty && placed.count < 2 { after = [BatchRow()] }
+        problem = nil
+        withAnimation(.easeInOut(duration: 0.2)) { rows = before + placed + after }
+    }
+
+    /// Number, who, amount, a note on demand, remove. A wrong row says why.
+    private func rowEditor(_ i: Int, _ row: BatchRow) -> some View {
+        let issue = BatchRow.problem(row, number: i + 1, resolve: Self.resolve, isAddress: Self.isAddress)
+        // Only once there is something to judge: a half-typed row is not red.
+        let showIssue = issue != nil && !row.to.isEmpty && !row.amount.isEmpty
+        let saved = Self.resolve(row.to) != nil
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("\(i + 1)").font(Theme.text(11, weight: .semibold))
+                    .foregroundStyle(showIssue ? Theme.red : Theme.muted).frame(width: 20, alignment: .trailing)
+                TextField("", text: binding(row.id, \.to), prompt: Text("Address or saved name").foregroundColor(Theme.muted))
+                    .textFieldStyle(.plain)
+                    .font(saved ? Theme.text(13, weight: .medium) : .system(size: 12, design: .monospaced))
+                    .foregroundStyle(saved ? Theme.green : Theme.text)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 8).frame(height: 28)
+                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 6))
+                TextField("", text: binding(row.id, \.amount), prompt: Text("0.000").foregroundColor(Theme.muted.opacity(0.6)))
+                    .textFieldStyle(.plain).font(Theme.text(13, weight: .medium))
+                    .multilineTextAlignment(.trailing)
+                    .padding(.horizontal, 8).frame(width: 96, height: 28)
+                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 6))
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        if openNotes.contains(row.id) { openNotes.remove(row.id) } else { openNotes.insert(row.id) }
+                    }
+                } label: {
+                    Image(systemName: row.note.isEmpty ? "text.bubble" : "text.bubble.fill")
+                        .font(.system(size: 12)).foregroundStyle(row.note.isEmpty ? Theme.muted : Theme.gold)
+                }
+                .buttonStyle(.plain).help("Private note for this recipient")
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        rows?.removeAll { $0.id == row.id }
+                        if rows?.isEmpty == true { rows = [BatchRow()] }
+                    }
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain).help("Remove")
+            }
+            if openNotes.contains(row.id) || !row.note.isEmpty {
+                TextField("", text: binding(row.id, \.note), prompt: Text("Private note · only this recipient can read it").foregroundColor(Theme.muted))
+                    .textFieldStyle(.plain).font(Theme.text(12))
+                    .padding(.horizontal, 8).frame(height: 26)
+                    .background(Theme.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                    .padding(.leading, 28).padding(.trailing, 40)
+            }
+            if showIssue, let issue {
+                Text(issue.description).font(Theme.text(11)).foregroundStyle(Theme.red).padding(.leading, 28)
+            }
+        }
+    }
+
+    private func toolButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var sameAmountPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("SAME AMOUNT FOR EACH").font(Theme.text(11, weight: .semibold)).tracking(1.6).foregroundStyle(Theme.gold)
+            TextField("", text: $sameAmount, prompt: Text("0.000 ZEC"))
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Spacer()
+                Button("Apply to every row") {
+                    guard let z = AmountInput.zec(sameAmount), z > 0, rows != nil else { return }
+                    for i in rows!.indices { rows![i].amount = BatchRow.zip321(z) }
+                    showSameAmount = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled((AmountInput.zec(sameAmount) ?? 0) <= 0)
+            }
+        }
+        .padding(16).frame(width: 260)
+    }
+
+    /// New rows go where empty ones are, then at the end; never past the
+    /// limit (then nothing is added and the screen says why).
+    private func addRows(_ new: [BatchRow]) {
+        var kept = (rows ?? []).filter { !$0.isEmpty }
+        guard kept.count + new.count <= BatchRequest.maxPayments else {
+            problem = BatchRow.Problem.tooMany(kept.count + new.count).description
+            return
+        }
+        kept.append(contentsOf: new)
+        problem = nil
+        withAnimation(.easeInOut(duration: 0.2)) { rows = kept }
+    }
+
+    private func importText(_ text: String) {
+        do { addRows(try BatchRow.importList(text)) }
+        catch { problem = String(describing: error) }
+    }
+
+    private func importFromFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText, .tabSeparatedText, .plainText]
+        panel.allowsMultipleSelection = false
+        panel.message = "A list with one payment per line: address, amount in ZEC, note (optional)."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            problem = "That file could not be read as text."
+            return
+        }
+        importText(text)
     }
 
     /// Every payment: its number, who (a saved name, or the address
@@ -570,12 +807,14 @@ struct SendComposer: View {
         Amount.exact(zatoshi, unit) + (prices.value(of: zatoshi).map { "  \($0)" } ?? "")
     }
 
-    private func makeBatchPlan(_ batch: BatchRequest) async {
+    private func makeBatchPlan() async {
         problem = nil
         working = true
         defer { working = false }
-        do { plan = try await engine.planBatch(batch, from: account) }
-        catch { problem = WalletEngine.planProblem(error) }
+        do {
+            let batch = try BatchRow.request(rows ?? [], resolve: Self.resolve, isAddress: Self.isAddress)
+            plan = try await engine.planBatch(batch, from: account)
+        } catch { problem = WalletEngine.planProblem(error) }
     }
 
     // MARK: Helpers
@@ -590,6 +829,13 @@ struct SendComposer: View {
 
     /// A pasted zcash: request fills the address, amount and note.
     private func applyRequest(_ text: String) {
+        if purpose == .lock, text.contains("\n") || text.count > 120,
+           let several = try? BatchRow.pasted(text, isAddress: Self.isAddress) {
+            to = ""
+            problem = nil
+            withAnimation(.easeInOut(duration: 0.2)) { rows = several }
+            return
+        }
         guard PaymentRequest.isRequest(text) else { return }
         do {
             if let several = try BatchRequest.from(text) {
@@ -600,7 +846,7 @@ struct SendComposer: View {
                     return
                 }
                 problem = nil
-                withAnimation(.easeInOut(duration: 0.2)) { batch = several }
+                withAnimation(.easeInOut(duration: 0.2)) { rows = BatchRow.rows(from: several) }
                 return
             }
             let r = try PaymentRequest.parse(text)
@@ -845,4 +1091,44 @@ struct BookPicker: View {
 
 private extension Optional where Wrapped == String {
     var orEmpty: String { self ?? "" }
+}
+
+/// Pick several saved names at once, for the batch screen.
+struct MultiBookPicker: View {
+    let add: ([Contacts.Contact]) -> Void
+    @State private var picked: Set<String> = []
+    private let contacts = Contacts.all
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("ADDRESS BOOK").font(Theme.text(11, weight: .semibold)).tracking(1.8).foregroundStyle(Theme.gold)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(contacts) { c in
+                        Toggle(isOn: Binding(get: { picked.contains(c.address) },
+                                             set: { on in if on { picked.insert(c.address) } else { picked.remove(c.address) } })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(c.name).font(Theme.text(13, weight: .medium))
+                                Text(Contacts.short(c.address)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                        .padding(.vertical, 5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .frame(maxHeight: 260)
+            HStack {
+                Button(picked.count == contacts.count ? "None" : "All") {
+                    picked = picked.count == contacts.count ? [] : Set(contacts.map(\.address))
+                }
+                Spacer()
+                Button("Add \(picked.count)") { add(contacts.filter { picked.contains($0.address) }) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(picked.isEmpty)
+            }
+        }
+        .padding(16).frame(width: 320)
+    }
 }
