@@ -19,11 +19,13 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   price request over Tor was refused inside Lock it; nothing was sent in the
   clear. Now it is switched on before the first price over Tor (only for
   these requests; chain reading and sending are unchanged).
-- **Go Max's helpers can be rebuilt by anyone (issue #10).** zakurad,
-  zainod and arti are now built by `scripts/build-helpers.sh` from a fixed
-  source and Rust version, with every local path replaced; builds in
-  different folders give the same file, and that file is what Lock it pins
-  and runs. The two Zaino patches are in this repository
+- **Go Max's helpers from public source, with a written build (issue
+  #10).** zakurad, zainod and arti are now built by
+  `scripts/build-helpers.sh` from a fixed source and Rust version, with
+  every local path replaced, so anyone can rebuild them and compare with
+  the pins. On the owner's Mac, builds in different folders gave the same
+  file, and that file is what Lock it pins and runs; a second Mac is still
+  to confirm it (`build-helpers.sh all`). The two Zaino patches are in this repository
   (`GoMax/zaino-patches/`). Same versions as build 16; only how they are
   built changed.
 - **A calmer Go Max page.** The switch and how it is doing first, then
@@ -31,14 +33,16 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   as a muted line (gold only in its last three days). The rest is one click
   away: Data use, This computer, Genuine node, How Go Max works (now the Go
   Max chapter of How Zecky works, one text instead of two) and the logs.
-- **Genuine node has its own page**, with one switch, "Answer checks", for
-  this Mac and over Tor together. "Other nodes" says plainly how a node is
+- **Genuine node has its own page**, with one switch to answer checks,
+  "Answer checks", for this Mac and over Tor together. "Other nodes" says plainly how a node is
   added ("None yet. Check a node by its address…"), and the block to ask
   for is labelled "block (optional)".
 - **Genuine node (issue #9):** "Check another node" accepts an answer from
   another app ID only when its code is exactly this Lock it's code, and then
   says "same code, other signer". verify_statement.py refuses to run without
   --reference, --cdhash or --app-id.
+- **Data use** no longer shows "Removed after check 0 MB" on a node that
+  still keeps everything it downloaded.
 
 ## Build 16 (0.2.0, 29 Nov 2026)
 
