@@ -1,7 +1,7 @@
 #!/bin/bash
 # Go Max: builds a helper reproducibly (issue #10, docs/REPRODUCIBLE_BUILDS.md).
 #
-#   scripts/build-helpers.sh zakurad|zainod [WORK]
+#   scripts/build-helpers.sh zakurad|zainod|arti [WORK]
 #
 # WORK is any empty or new folder (default ~/zecky-build). Source, the Cargo
 # home and the build output all live inside it, and every one of those paths
@@ -33,7 +33,17 @@ case "$PROG" in
     ARGS=(--bin zainod)
     EXTRA_CXX="-include cstdint"                       # its .cargo/config.toml
     ;;
-  *) echo "usage: scripts/build-helpers.sh zakurad|zainod [WORK]" >&2; exit 2 ;;
+  arti)
+    # From crates.io, as published: cargo checks the crate against the
+    # crates.io index (sha256 34f021b3...b0d4 for arti 2.8.0) and --locked
+    # uses the Cargo.lock inside it.
+    CRATE=arti@2.8.0
+    RUST=1.100.0
+    ARGS=(--features onion-service-cli-extra,onion-service-service)
+    EXTRA_CXX=""
+    export LZMA_API_STATIC=1                          # no Homebrew xz in the sandbox
+    ;;
+  *) echo "usage: scripts/build-helpers.sh zakurad|zainod|arti [WORK]" >&2; exit 2 ;;
 esac
 
 mkdir -p "$WORK"
@@ -49,6 +59,10 @@ CARGO="$HOME/.cargo/bin/cargo"
 rustup run "$RUST" rustc -vV >/dev/null 2>&1 || {
   echo "build-helpers: Rust $RUST is missing. Run: rustup toolchain install $RUST" >&2; exit 1; }
 
+PATCHES=""
+if [ "$PROG" = arti ]; then
+echo "build-helpers: $CRATE, Rust $RUST, in $WORK"
+else
 echo "build-helpers: $PROG at $COMMIT, Rust $RUST, in $WORK"
 git init -q "$SRC"
 git -C "$SRC" remote add origin "$REPO"
@@ -56,12 +70,12 @@ git -C "$SRC" fetch -q --depth 1 origin "$COMMIT"
 git -C "$SRC" checkout -q FETCH_HEAD
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$COMMIT" ] || { echo "build-helpers: wrong commit." >&2; exit 1; }
 
-PATCHES=""
 if [ "$PROG" = zainod ]; then
   ( cd "$ROOT/GoMax/zaino-patches" && shasum -a 256 -c SHA256SUMS >/dev/null ) || {
     echo "build-helpers: GoMax/zaino-patches does not match SHA256SUMS." >&2; exit 1; }
   git -C "$SRC" apply "$ROOT"/GoMax/zaino-patches/*.patch
   PATCHES="$(cat "$ROOT/GoMax/zaino-patches/SHA256SUMS")"
+fi
 fi
 
 MAP="--remap-path-prefix=$SRC=/zecky/src --remap-path-prefix=$CARGO_HOME=/zecky/cargo --remap-path-prefix=$TARGET=/zecky/target --remap-path-prefix=$RUSTUP_HOME=/zecky/rustup"
@@ -73,10 +87,15 @@ export CARGO_TARGET_DIR="$TARGET"
 export ZERO_AR_DATE=1
 unset CARGO_BUILD_RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
 
-( cd "$SRC" && "$CARGO" "+$RUST" build --locked --release "${ARGS[@]}" )
-
 mkdir -p "$OUT"
-cp "$TARGET/release/$PROG" "$OUT/$PROG"
+if [ "$PROG" = arti ]; then
+  mkdir -p "$SRC"
+  ( cd "$SRC" && "$CARGO" "+$RUST" install --locked --root "$SRC" --target-dir "$TARGET" "$CRATE" "${ARGS[@]}" )
+  cp "$SRC/bin/arti" "$OUT/arti"
+else
+  ( cd "$SRC" && "$CARGO" "+$RUST" build --locked --release "${ARGS[@]}" )
+  cp "$TARGET/release/$PROG" "$OUT/$PROG"
+fi
 /usr/bin/strip -S "$OUT/$PROG"
 
 if strings -a "$OUT/$PROG" | grep -E -q "/Users/|/var/folders/|/private/var/|$WORK"; then
@@ -87,9 +106,9 @@ fi
 
 {
   echo "program: $PROG"
-  echo "source: $REPO $COMMIT"
+  if [ "$PROG" = arti ]; then echo "source: crates.io $CRATE (cargo install --locked)"; else echo "source: $REPO $COMMIT"; fi
   [ -n "$PATCHES" ] && echo "patches:" && echo "$PATCHES"
-  echo "cargo: build --locked --release ${ARGS[*]}"
+  echo "cargo: ${ARGS[*]}${LZMA_API_STATIC:+ LZMA_API_STATIC=1}"
   echo "rustc: $(rustup run "$RUST" rustc -vV | tr '\n' ' ')"
   echo "xcode: $(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
   echo "clang: $(clang --version | head -1)"

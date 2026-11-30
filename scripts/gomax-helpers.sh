@@ -5,9 +5,10 @@
 #
 #   scripts/gomax-helpers.sh
 #
-# zakurad and zainod come from scripts/build-helpers.sh (reproducible, issue
-# #10, docs/REPRODUCIBLE_BUILDS.md); pass them in:
-#   ZAKURAD=~/zecky-build-A/out/zakurad ZAINOD=~/zecky-build-A/out/zainod scripts/gomax-helpers.sh
+# All three come from scripts/build-helpers.sh (reproducible, issue #10,
+# docs/REPRODUCIBLE_BUILDS.md); pass them in:
+#   ZAKURAD=~/zecky-build-A/out/zakurad ZAINOD=~/zecky-build-A/out/zainod \
+#   ARTI=~/zecky-build-A/out/arti scripts/gomax-helpers.sh
 # (The defaults below are the older builds in ~/rockit-proto.)
 #
 # For Genuine node (experimental, off until switched on):
@@ -20,7 +21,7 @@
 # table) is stripped here, and a program that still names this Mac's home
 # folder is refused: it would put the user name in a public app.
 #
-# zakurad and zainod reproduce since build 17; arti not yet.
+# zakurad, zainod and arti reproduce since build 17.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
