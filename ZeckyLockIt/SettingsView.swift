@@ -729,9 +729,12 @@ struct SettingsView: View {
                         Chip(title: currency.short, on: prices.currency == currency) { prices.currency = currency }
                     }
                 }
-                Text("Shown on the lock. The price comes from CoinGecko every 5 minutes; CoinGecko sees this Mac's internet address, never anything about your wallet.")
+                Text("Shown on the lock. About every 15 minutes Lock it asks two of CoinPaprika, Kraken, Coinbase and CoinGecko, and shows a price only when they agree. While payments go over Tor, so does the price: they see a price question from Tor, never this Mac's internet address or anything about your wallet.")
                     .font(Theme.text(12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                if let note = prices.sourceNote {
+                    Text(note).font(Theme.text(12)).foregroundStyle(Theme.muted)
+                }
             }
 
     }
@@ -1362,7 +1365,7 @@ struct HowItWorks: View {
             "Lock it talks to one Zcash server (zec.rocks by default) over an encrypted connection. The server sees this Mac's internet address, never your words or your balance.",
         ], more: [
             "Your own node (Rock it) on a home or Tailscale address is reached without that layer: at home the traffic stays in your network, and Tailscale encrypts it on the way. A home address cannot prove it is your node; away from home use Rock it's Tailscale address.",
-            "Value is off unless you choose a currency. Then CoinGecko is asked for the price every 5 minutes. While payments go over Tor (the default), the price does too, so CoinGecko does not see this Mac's internet address either.",
+            "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
             "With Go Max up to date, Lock it uses no server at all: it reads the chain from its own node on this Mac.",
             "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
             "Reading the chain from a server does not use Tor yet.",

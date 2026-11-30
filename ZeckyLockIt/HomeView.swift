@@ -30,7 +30,7 @@ struct HomeView: View {
     /// The value in the chosen currency, small under the balance.
     private var valueLine: String? {
         guard prices.currency != .none, !model.amountsHidden else { return nil }
-        return prices.value(of: shownTotal)
+        return prices.value(of: shownTotal).map { value in prices.ageNote.map { value + " · " + $0 } ?? value }
     }
 
     var body: some View {

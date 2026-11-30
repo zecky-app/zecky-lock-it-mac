@@ -1,6 +1,6 @@
 # Build list: what is still open
 
-Updated 29 Nov 2026, with build 16. Built and tested items leave the list;
+Updated 30 Nov 2026, with build 17. Built and tested items leave the list;
 what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next (early December)
@@ -8,12 +8,6 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 - **OpenSSL 3.5.10** (security release, due 1 Dec): rebuild libfido2,
   libcbor and OpenSSL with `scripts/build-fido.sh`, pin the new
   `FIDO/lib.sha256`, ship in the next build.
-- **Value over Tor.** CoinGecko answers a home IP but not over Tor (seen 29
-  Nov: no value with Tor sending on, value with it off). Test which price
-  sources answer over Tor (CoinPaprika, Kraken, Coinbase), add them as
-  fallbacks over Tor, and say "Price not available right now" instead of
-  showing nothing; an older last price shown with its age. Never in the
-  clear while Tor sending is on. Flip it has the same CoinGecko limit.
 
 ## December
 
@@ -21,7 +15,11 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   zainod and arti from fixed folders with full path remapping, `strip -S`
   as a written step, the Zaino patches in this repository, arti's build
   written down. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
-
+- **Go Max page, calmer** (with the NU 7.1 update): the coming stop as one
+  muted line, "Data use ›" and "Genuine node ›" as rows of their own, "How Go
+  Max works" as a link to the chapter instead of a second copy.
+- **Engine: a Tor circuit per price source**, so two price sources in one
+  round never share an exit ([PRICE.md](PRICE.md)).
 - **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
   (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
   update if the upgrade needs one. Waiting for Zakura's release with the

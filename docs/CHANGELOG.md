@@ -2,6 +2,28 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 17 (0.2.0, 30 Nov 2026)
+
+- **The value of your balance, also over Tor.** CoinGecko alone often
+  refused requests from Tor (it allows a few calls per minute per address,
+  and a Tor exit is shared), so no value showed with Tor sending on. Now,
+  about every 15 minutes, Lock it asks two of CoinPaprika, Kraken, Coinbase
+  and CoinGecko, picked at random, and shows a price only when they agree
+  within 2%; a third decides a disagreement. The last agreed price stays,
+  also after a restart, with a muted age once it is older than an hour; no
+  error texts. Every Lock it asks the same question (all currencies), over
+  Tor while Tor sending is on. Settings › Display says which two agreed and
+  when. Spec: docs/PRICE.md, shared with Lock it Windows.
+  The main cause was in Lock it itself: the engine's HTTP over Tor answers
+  only once it is switched on, and Lock it never did. Since 22 Nov every
+  price request over Tor was refused inside Lock it; nothing was sent in the
+  clear. Now it is switched on before the first price over Tor (only for
+  these requests; chain reading and sending are unchanged).
+- **Genuine node (issue #9):** "Check another node" accepts an answer from
+  another app ID only when its code is exactly this Lock it's code, and then
+  says "same code, other signer". verify_statement.py refuses to run without
+  --reference, --cdhash or --app-id.
+
 ## Build 16 (0.2.0, 29 Nov 2026)
 
 - **Go Max runs Zakura 1.9.0.** Its node now follows the chain up to block

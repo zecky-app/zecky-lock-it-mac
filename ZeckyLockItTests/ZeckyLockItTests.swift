@@ -1102,18 +1102,65 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertThrowsError(try CupcakePczt.toCupcake(Data("PSBT1234".utf8)))
     }
 
-    /// The price: every 5 minutes, and until one comes, 15 s, 30 s, 1 min,
-    /// 2 min, then back to 5 minutes (CoinGecko limits calls; Tor exits are shared).
-    func testThePriceRetriesPatiently() {
-        let s: UInt64 = 1_000_000_000
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 0), 300 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 1), 15 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 2), 30 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 3), 60 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 4), 120 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 5), 240 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 6), 300 * s)
-        XCTAssertEqual(PriceFeed.wait(afterMisses: 50), 300 * s)
+    /// The price (docs/PRICE.md): about every 15 minutes plus a random 0 to
+    /// 3, and until a round succeeds 30 s, 1, 2, 4, 8, 16 min, then the usual.
+    func testThePriceRoundsAndRetries() {
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 0, spread: 0), 900)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 0, spread: 180), 1080)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 1, spread: 0), 30)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 2, spread: 0), 60)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 5, spread: 0), 480)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 6, spread: 0), 900)
+        XCTAssertEqual(PriceFeed.wait(afterMisses: 50, spread: 0), 900)
+        for _ in 0..<20 { XCTAssertTrue((900...1080).contains(PriceFeed.wait(afterMisses: 0))) }
+    }
+
+    /// Each source's answer is read as the price of 1 ZEC per currency;
+    /// shapes as seen over Tor on 30 Nov 2026.
+    func testThePriceSourcesAreRead() throws {
+        func source(_ name: String) throws -> PriceFeed.Source { try XCTUnwrap(PriceFeed.sources.first { $0.name == name }) }
+        let paprika = Data(#"{"id":"zec-zcash","quotes":{"USD":{"price":751.0650957171825},"EUR":{"price":688.1603889695},"BTC":{"price":0.012634547564764467}}}"#.utf8)
+        XCTAssertEqual(try source("CoinPaprika").read(paprika), ["usd": 751.0650957171825, "eur": 688.1603889695, "btc": 0.012634547564764467])
+        let kraken = Data(#"{"error":[],"result":{"XZECZUSD":{"c":["751.39000","1"]},"XZECZEUR":{"c":["687.96600","1"]}}}"#.utf8)
+        XCTAssertEqual(try source("Kraken").read(kraken), ["usd": 751.39, "eur": 687.966])
+        XCTAssertEqual(try source("Kraken").offers, ["usd", "eur"], "Kraken has no ZEC/BTC pair")
+        let coinbase = Data(#"{"data":{"currency":"ZEC","rates":{"USD":"750.29","EUR":"687.085195255","BTC":"0.012625165893664227"}}}"#.utf8)
+        XCTAssertEqual(try source("Coinbase").read(coinbase), ["usd": 750.29, "eur": 687.085195255, "btc": 0.012625165893664227])
+        let gecko = Data(#"{"zcash":{"usd":750.79,"eur":687.47,"btc":0.01261487}}"#.utf8)
+        XCTAssertEqual(try source("CoinGecko").read(gecko), ["usd": 750.79, "eur": 687.47, "btc": 0.01261487])
+        // A refusal or a page in place of the price is no price.
+        let refused = Data(#"{"status":{"error_code":429,"error_message":"You've exceeded the Rate Limit."}}"#.utf8)
+        XCTAssertNil(try source("CoinGecko").read(refused))
+        XCTAssertNil(try source("Coinbase").read(Data("<html>Just a moment...</html>".utf8)))
+        // Every Lock it asks the same question: all currencies, whatever was chosen.
+        XCTAssertTrue(PriceFeed.sources.allSatisfy { !$0.url.absoluteString.contains("vs_currencies=usd&") })
+    }
+
+    /// Two sources must agree within 2%; a third decides; one alone is not enough.
+    func testAPriceNeedsTwoSourcesThatAgree() {
+        XCTAssertTrue(PriceFeed.agree(751.07, 750.29))
+        XCTAssertTrue(PriceFeed.agree(100, 101.9))
+        XCTAssertFalse(PriceFeed.agree(100, 103))
+        XCTAssertFalse(PriceFeed.agree(0, 0))
+        let a = (source: "CoinPaprika", rates: ["usd": 751.07, "btc": 0.012635])
+        let b = (source: "Kraken", rates: ["usd": 751.39])
+        let c = (source: "Coinbase", rates: ["usd": 750.29, "btc": 0.012625])
+        let wrong = (source: "CoinGecko", rates: ["usd": 900.0, "btc": 0.02])
+        XCTAssertEqual(PriceFeed.decide("usd", [a, b])?.price ?? 0, 751.23, accuracy: 0.001)
+        XCTAssertEqual(PriceFeed.decide("usd", [a, b])?.sources, ["CoinPaprika", "Kraken"])
+        XCTAssertNil(PriceFeed.decide("usd", [a]), "one source alone is never enough")
+        XCTAssertNil(PriceFeed.decide("usd", [a, wrong]), "two that disagree give nothing")
+        XCTAssertEqual(PriceFeed.decide("usd", [a, wrong, c])?.sources, ["CoinPaprika", "Coinbase"], "a third decides")
+        XCTAssertNil(PriceFeed.decide("btc", [a, b]), "Kraken gives no BTC, so one BTC price is not enough")
+        XCTAssertEqual(PriceFeed.accepted([a, c]).keys.sorted(), ["btc", "usd"])
+    }
+
+    /// An older price keeps showing, with a muted age after an hour.
+    func testAnOlderPriceShowsItsAge() {
+        let now = Date()
+        XCTAssertNil(PriceFeed.age(since: now.addingTimeInterval(-59 * 60), now: now))
+        XCTAssertEqual(PriceFeed.age(since: now.addingTimeInterval(-3 * 3600), now: now), "3 h ago")
+        XCTAssertEqual(PriceFeed.age(since: now.addingTimeInterval(-3 * 86400), now: now), "3 days ago")
     }
 
     /// A newly paired wallet's name says where it signs.

@@ -303,7 +303,7 @@ struct SendComposer: View {
                         .font(Theme.text(14, weight: .medium)).foregroundStyle(Theme.muted)
                 }
                 if fiat && !max {
-                    Text(zatoshi(amountText).map { "= \(Amount.text($0, unit)) at CoinGecko's price of a few minutes ago; the exact amount is on the next screen" }
+                    Text(zatoshi(amountText).map { "= \(Amount.text($0, unit)) at the latest price; the exact amount is on the next screen" }
                          ?? "Type an amount in \(prices.currency.short)")
                         .font(Theme.text(12)).foregroundStyle(Theme.gold)
                         .fixedSize(horizontal: false, vertical: true)

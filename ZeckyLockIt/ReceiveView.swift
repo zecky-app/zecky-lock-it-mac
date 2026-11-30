@@ -90,7 +90,7 @@ struct ReceiveView: View {
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
                     if requestFiat, let zec = requestZEC {
-                        Text("The request asks for \(zec) ZEC, at CoinGecko's price of a few minutes ago.")
+                        Text("The request asks for \(zec) ZEC, at the latest price.")
                             .font(Theme.text(11)).foregroundStyle(Theme.gold)
                     }
                 }

@@ -129,6 +129,17 @@ enum Server {
 
 /// Sending over Tor: on unless switched off in Settings › Network. Reading
 /// is not affected; with Go Max it stays on this Mac.
+/// Switches the engine's HTTP over Tor on, once (for the price).
+actor TorHTTPGate {
+    /// One switch-on, shared by requests that arrive together; tried again
+    /// later if it failed.
+    private var opening: Task<Void, Error>?
+    func open(_ synchronizer: SDKSynchronizer) async throws {
+        if opening == nil { opening = Task { try await synchronizer.exchangeRateOverTor(enabled: true) } }
+        do { try await opening!.value } catch { opening = nil; throw error }
+    }
+}
+
 enum TorSending {
     private static let key = "send.overTor"
     static var isOn: Bool {
@@ -442,8 +453,15 @@ final class WalletEngine: ObservableObject {
                 self.synchronizer = synchronizer
                 // The price, when shown, goes over the engine's Tor too while
                 // Tor sending is on (audit, 22 Nov 2026).
+                // The engine's HTTP over Tor answers only once it is switched
+                // on (`torNotEnabled` otherwise; seen 30 Nov 2026: no price
+                // over Tor since 22 Nov, refused inside Lock it, never sent in
+                // the clear). The flag allows these HTTP requests only; chain
+                // reading and sending keep their own roads.
+                let gate = TorHTTPGate()
                 PriceFeed.overTor = { [weak synchronizer] request in
                     guard let synchronizer else { throw URLError(.notConnectedToInternet) }
+                    try await gate.open(synchronizer)
                     let answer = try await synchronizer.httpRequestOverTor(for: request, retryLimit: 1)
                     return (answer.data, answer.response)
                 }
