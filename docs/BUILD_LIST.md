@@ -8,6 +8,12 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 - **OpenSSL 3.5.10** (security release, due 1 Dec): rebuild libfido2,
   libcbor and OpenSSL with `scripts/build-fido.sh`, pin the new
   `FIDO/lib.sha256`, ship in the next build.
+- **Value over Tor.** CoinGecko answers a home IP but not over Tor (seen 29
+  Nov: no value with Tor sending on, value with it off). Test which price
+  sources answer over Tor (CoinPaprika, Kraken, Coinbase), add them as
+  fallbacks over Tor, and say "Price not available right now" instead of
+  showing nothing; an older last price shown with its age. Never in the
+  clear while Tor sending is on. Flip it has the same CoinGecko limit.
 
 ## December
 
