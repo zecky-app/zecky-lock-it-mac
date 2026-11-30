@@ -19,6 +19,15 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   price request over Tor was refused inside Lock it; nothing was sent in the
   clear. Now it is switched on before the first price over Tor (only for
   these requests; chain reading and sending are unchanged).
+- **A calmer Go Max page.** The switch and how it is doing first, then
+  one line with peers and disk use, the private line, and the node version
+  as a muted line (gold only in its last three days). The rest is one click
+  away: Data use, This computer, Genuine node, How Go Max works (now the Go
+  Max chapter of How Zecky works, one text instead of two) and the logs.
+- **Genuine node has its own page**, with one switch, "Answer checks", for
+  this Mac and over Tor together. "Other nodes" says plainly how a node is
+  added ("None yet. Check a node by its address…"), and the block to ask
+  for is labelled "block (optional)".
 - **Genuine node (issue #9):** "Check another node" accepts an answer from
   another app ID only when its code is exactly this Lock it's code, and then
   says "same code, other signer". verify_statement.py refuses to run without

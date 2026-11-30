@@ -45,7 +45,7 @@ struct SettingsView: View {
                       subtitle: sheetSubtitle,
                       closeLabel: showingPhrase ? "Hide" : (codeStep != nil || page != nil ? "Back" : "Done"),
                       height: 740,
-                      onClose: { if showingPhrase { revealed = nil } else if codeStep != nil { codeStep = nil } else if keyPage != nil { keyPage = nil } else if let open = page { withAnimation(.easeOut(duration: 0.2)) { page = open.parent } } else { onClose() } }) {
+                      onClose: { if showingPhrase { revealed = nil } else if codeStep != nil { codeStep = nil } else if keyPage != nil { keyPage = nil } else if let open = page { withAnimation(.easeOut(duration: 0.2)) { page = (open == .how && howFromGoMax) ? .goMax : open.parent } } else { onClose() } }) {
             if let revealed {
                 PhraseView(wallet: revealed)
             } else if let codeStep {
@@ -85,16 +85,21 @@ struct SettingsView: View {
 
     /// Settings is a calm list; each topic opens its own page.
     enum Page: Hashable {
-        case security, keys, timeLock, phrase, viewKey, yubiKey, addressBook, business, display, network, goMax, how, about
+        case security, keys, timeLock, phrase, viewKey, yubiKey, addressBook, business, display, network, goMax, genuineNode, how, about
         /// Where Back leads: the Security pages go back to Security.
         var parent: Page? {
             switch self {
             case .keys, .timeLock, .phrase, .viewKey, .yubiKey: return .security
+            case .genuineNode: return .goMax
             default: return nil
             }
         }
     }
-    @State private var page: Page?
+    @State private var page: Page? {
+        didSet { if page != .how && page != .goMax { howFromGoMax = false } }
+    }
+    /// How Zecky works opened from Go Max: Back leads to Go Max, its chapter open.
+    @State private var howFromGoMax = false
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -111,8 +116,11 @@ struct SettingsView: View {
             case .business?: pageBody { businessPage }
             case .display?: pageBody { displayPage }
             case .network?: pageBody { networkPage }
-            case .goMax?: pageBody { GoMaxPage(node: goMax) }
-            case .how?: pageBody { HowItWorks { model.sheet = nil; model.tourShown = true } }
+            case .goMax?: pageBody { GoMaxPage(node: goMax,
+                                               onGenuine: { withAnimation(.easeOut(duration: 0.2)) { page = .genuineNode } },
+                                               onHow: { howFromGoMax = true; withAnimation(.easeOut(duration: 0.2)) { page = .how } }) }
+            case .genuineNode?: pageBody { GoMaxAttestCard() }
+            case .how?: pageBody { HowItWorks(openChapter: howFromGoMax ? "Go Max" : nil) { model.sheet = nil; model.tourShown = true } }
             case .about?: pageBody { aboutPage }
             }
             }
@@ -943,6 +951,7 @@ struct SettingsView: View {
         case .display?: return "Display"
         case .network?: return "Network"
         case .goMax?: return "Go Max"
+        case .genuineNode?: return "Genuine node"
         case .how?: return "How Zecky works"
         case .about?: return "About"
         case nil: return "Settings"
@@ -969,6 +978,7 @@ struct SettingsView: View {
         case .display?: return "How Lock it looks on this Mac."
         case .network?: return "Where Lock it gets the Zcash chain from."
         case .goMax?: return "Your own Zcash node, on this Mac."
+        case .genuineNode?: return "Experimental. Off unless you switch it on."
         case .how?: return "Short chapters. Open the one you want."
         case .about?: return "Zecky Lock it for Mac."
         case nil: return "Everything stays on this Mac."
@@ -1360,6 +1370,9 @@ struct HowItWorks: View {
             "Blocks from before Canopy (2020) are accepted on checkpoints built into the node, as every Zcash node does; every block since is checked here, proofs and all.",
             "Each version of the node follows the chain up to a fixed block, set by its makers, a few weeks after it comes out. A Lock it update brings the next version before then. Lock it says so two weeks ahead. At that block the node stops and Lock it asks you: a public server, or wait for the update. It never switches by itself there.",
             "It runs while Lock it is open. Its files live in Lock it's own folder, left out of Time Machine; Remove node deletes them. Erase everything removes them too.",
+            "While it is checking or catching up, the Mac does not fall asleep on its own; up to date, it sleeps as usual. On a MacBook, \"Only sync while plugged in\" (on unless you switch it off) pauses checking and catching up on battery, and Lock it reads from your server meanwhile; up to date, the node keeps running on battery.",
+            "After the first check, a day of new blocks is small. Go Max \u{203A} Data use counts what the node downloaded, keeps, removed after checking and uploaded, on this Mac only. Better on a connection without a data limit; Lock it says so when macOS reports Low Data Mode or a costly connection.",
+            "Genuine node (experimental, off unless you switch it on): wallets and other nodes that ask over Tor can check that this node is genuine Lock it on a real Mac, signed with Apple's App Attest. Each answer also carries a fingerprint of the chain, which may later help new nodes start faster; nothing uses that yet. Only public chain data is shared. Switching it on contacts Apple once from this Mac's internet address to set up a key; the key is the same in every answer, so answers can be linked to each other, and Apple could link this Mac's internet address to the node's onion address. New address makes a new key (one more contact with Apple).",
         ]),
         Chapter(title: "What others can see", icon: "server.rack", summary: "The server and the price.", essentials: [
             "Lock it talks to one Zcash server (zec.rocks by default) over an encrypted connection. The server sees this Mac's internet address, never your words or your balance.",
@@ -1393,6 +1406,8 @@ struct HowItWorks: View {
         ], more: []),
     ]
 
+    /// A chapter to open at once (from Go Max: "Go Max").
+    var openChapter: String? = nil
     var onTour: (() -> Void)? = nil
     /// All closed at first: a calm list, and you open the one you want.
     @State private var open: Set<String> = []
@@ -1400,6 +1415,9 @@ struct HowItWorks: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            // From Go Max: its chapter open, with the fine print.
+            Color.clear.frame(height: 0)
+                .onAppear { if let c = openChapter { open.insert(c); detail.insert(c) } }
             if let onTour {
                 HStack {
                     Spacer()

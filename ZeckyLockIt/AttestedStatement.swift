@@ -1383,16 +1383,55 @@ struct GoMaxAttestCard: View {
         ("Why", "Go Max is open source, so anyone can build a changed copy that looks the same from outside: one that hides a payment, gives a wrong chain, or logs which wallets ask about what. A wallet connecting to a node cannot tell the difference. With this on, your node can show it is Lock it, signed by the Zecky team, on a real Mac with System Integrity Protection on: Apple's App Attest, the security chip in this Mac, signs its answers. It does not yet prove which exact code runs, or what chain data the node was given; that is being worked on in the open. Each question carries a fresh random code, so an old answer cannot be passed off as new, and anyone can check an answer with the free, open-source verifier in Lock it's code, without asking Zecky."),
         ("Where it leads", "First your iPhone checking it talks to your own genuine node, then a verified mark other wallets can adopt. While this is tested it is off unless you switch it on; once proven, Go Max will do it by itself."),
         ("What it proves, and what not", "That the answer comes from Lock it on a real Mac with its security on: the Zecky team's app, or exactly the same code built and signed by someone else, which Lock it shows as \"same code, other signer\". Not yet which source code: that needs builds anyone can reproduce, which is still to come."),
-        ("The switches", "Answer checks: this Mac answers such questions. Also over Tor: wallets and nodes can reach it through a private onion address, without learning where this Mac is. Check another node: you ask a node yourself."),
+        ("The switch", "Answer checks: this node answers such questions, on this Mac and through a private onion address over Tor, so wallets and nodes can reach it without learning where this Mac is. Other nodes: you check a node yourself by its address."),
         ("What it does not do", "Nothing about your wallet is shared, and your node and your Zcash are not changed. Genuine node answers on its onion address only, never on the node's peer-to-peer port or this Mac's home internet address, so no one who asks can link your home address to it. Apple can: the key is set up from this Mac's internet address once, and the same key is in every answer. New address makes a new key."),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Genuine node", systemImage: "checkmark.seal")
-                .font(Theme.text(13, weight: .semibold)).foregroundStyle(Theme.text)
-                .labelStyle(GoldIconLabelStyle())
-            Text("Lets wallets and other nodes check that this node is genuine Lock it on a real Mac. Off unless you switch it on.")
+            ownNodeCard
+            if on, tor, onion.address != nil {
+                section("OTHER NODES") { otherNodesCard }
+            }
+            if on {
+                section("CHAIN CONFIRMATIONS") { chainCard }
+            }
+        }
+        // One switch for answering, on this Mac and over Tor together (owner,
+        // 30 Nov 2026): answering on this Mac alone only served testing.
+        .onAppear { if on, onion.available, !tor { tor = true } }
+        .onChange(of: tor) { value in
+            AttestOnion.wanted = value
+            if value { onion.start(); known.start() } else { onion.stop(); known.stop() }
+        }
+        .alert("A new address?", isPresented: $confirmNewAddress) {
+            Button("Cancel", role: .cancel) {}
+            Button("New address", role: .destructive) { Task { await onion.newAddress() } }
+        } message: {
+            Text("The current address stops working for good, for everyone who has it. Your node gets a new address and a new key, which contacts Apple once more at the next answer.")
+        }
+        .sheet(isPresented: $showConsent) {
+            AttestConsentSheet {
+                showConsent = false
+                AttestSupport.agreed = true
+                on = true
+            } onCancel: {
+                showConsent = false
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(Theme.text(11, weight: .semibold)).tracking(2).foregroundStyle(Theme.gold).padding(.leading, 4)
+            VStack(alignment: .leading, spacing: 10) { content() }.card(padding: 16)
+        }
+    }
+
+    /// This node: what it is, the one switch, and its address.
+    private var ownNodeCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Lets wallets and other nodes check that this node is genuine Lock it on a real Mac.")
                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Button(showWhat ? "Less" : "What is this?") { showWhat.toggle() }
@@ -1421,8 +1460,7 @@ struct GoMaxAttestCard: View {
                     }
                 }
             }
-
-            settingRow("Answer checks", detail: answerDetail, good: on && maker.serving && maker.supported, isOn: $on)
+            settingRow("Answer checks", detail: answerDetail, good: on && maker.serving && maker.supported && (!onion.available || onion.address != nil), isOn: $on)
                 .disabled(AttestSupport.unavailableReason != nil).opacity(AttestSupport.unavailableReason == nil ? 1 : 0.45)
                 .onChange(of: on) { value in
                     if value, !AttestSupport.agreed {
@@ -1432,161 +1470,125 @@ struct GoMaxAttestCard: View {
                         return
                     }
                     AttestedStatementMaker.enabled = value
-                    if value { maker.startServing() } else { maker.stopServing(); onion.stop(); known.stop(); tor = false; AttestOnion.wanted = false }
-                }
-
-            if onion.available {
-                settingRow("Also over Tor", detail: torDetail, good: onion.address != nil, isOn: $tor)
-                    .disabled(!on).opacity(on ? 1 : 0.45)
-                    .onChange(of: tor) { value in
-                        AttestOnion.wanted = value
-                        if value { onion.start(); known.start() } else { onion.stop(); known.stop() }
-                    }
-                if tor, let address = onion.address {
-                    HStack(spacing: 10) {
-                        Text(address)
-                            .font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
-                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                        Spacer(minLength: 4)
-                        Button(copied ? "Copied" : "Copy") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(address, forType: .string)
-                            copied = true
-                            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); copied = false }
-                        }
-                        .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
-                    Button("New address…") { confirmNewAddress = true }
-                        .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                }
-            }
-
-            if on, tor, onion.address != nil {
-                Divider().overlay(Theme.line)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("CHECK ANOTHER NODE")
-                        .font(Theme.text(10, weight: .semibold)).tracking(1.4).foregroundStyle(Theme.gold)
-                    HStack(spacing: 10) {
-                        TextField("its .onion address", text: $otherNode)
-                            .textFieldStyle(.plain).font(.system(size: 11, design: .monospaced))
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
-                            .onSubmit { ask() }
-                        TextField("height", text: $askHeight)
-                            .textFieldStyle(.plain).font(.system(size: 11, design: .monospaced))
-                            .frame(width: 78)
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
-                            .help("Optional. Empty: the node answers for its tip minus 100.")
-                            .onSubmit { ask() }
-                        Button(asker.working ? "Checking…" : "Check over Tor") { ask() }
-                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                            .disabled(asker.working || otherNode.isEmpty)
-                            .opacity(otherNode.isEmpty ? 0.5 : 1)
-                    }
-                    if !asker.status.isEmpty {
-                        Text(asker.status).font(Theme.text(11)).foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    if value {
+                        maker.startServing()
+                        if onion.available { tor = true }
+                    } else {
+                        maker.stopServing(); onion.stop(); known.stop(); tor = false; AttestOnion.wanted = false
                     }
                 }
-
-                Divider().overlay(Theme.line)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("FINDING OTHER NODES · EXPERIMENTAL")
-                        .font(Theme.text(10, weight: .semibold)).tracking(1.4).foregroundStyle(Theme.gold)
-                    Text("Lock it asks the genuine nodes it knows for the ones they know, checks every one itself, and checks them again about once a day. Only genuine ones are kept.")
-                        .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    settingRow("Share my address with other Go Max nodes",
-                               detail: share ? "On · other genuine nodes can pass your address on" : "Off · your node can find others, others cannot find it",
-                               good: share, isOn: $share)
-                        .onChange(of: share) { GenuineNodes.sharing = $0 }
-                    Button {
-                        showKnown.toggle()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.seal").foregroundStyle(known.genuineCount > 0 ? Theme.green : Theme.muted)
-                            Text("Genuine nodes known: \(known.genuineCount)").foregroundStyle(Theme.text)
-                            if !known.nodes.isEmpty {
-                                Image(systemName: showKnown ? "chevron.up" : "chevron.down").foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .font(Theme.text(12, weight: .medium))
+            if on, tor, let address = onion.address {
+                HStack(spacing: 10) {
+                    Text(address)
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
+                        .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    Spacer(minLength: 4)
+                    Button(copied ? "Copied" : "Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(address, forType: .string)
+                        copied = true
+                        Task { try? await Task.sleep(nanoseconds: 1_500_000_000); copied = false }
                     }
-                    .buttonStyle(.plain).disabled(known.nodes.isEmpty)
-                    if showKnown {
-                        ForEach(known.nodes) { node in
-                            HStack(spacing: 8) {
-                                Circle().fill(node.genuine ? Theme.green : Theme.muted.opacity(0.6)).frame(width: 6, height: 6)
-                                Text("\(node.onion.prefix(10))…\(node.onion.dropLast(6).suffix(4))")
-                                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
-                                    .textSelection(.enabled)
-                                Text(knownDetail(node)).font(Theme.text(11)).foregroundStyle(Theme.muted)
-                                Spacer(minLength: 4)
-                                Button("Remove") { known.remove(node.onion) }
-                                    .buttonStyle(.plain).font(Theme.text(11, weight: .medium)).foregroundStyle(Theme.gold)
-                            }
-                        }
-                    }
+                    .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
                 }
-            }
-
-            if on {
-                Divider().overlay(Theme.line)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("CHAIN CONFIRMATIONS · EXPERIMENTAL")
-                        .font(Theme.text(10, weight: .semibold)).tracking(1.4).foregroundStyle(Theme.gold)
-                    Text("Each answer also carries a fingerprint of the chain at a settled block. Later, new Go Max nodes could start much faster from a point many genuine nodes confirm. Nothing uses this yet.")
-                        .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 18) {
-                    Button(maker.working ? "Working…" : "Make a statement…") { Task { await maker.make() } }
-                        .disabled(maker.working)
-                    if let logs = AttestLog.folder {
-                        Button("Show the logs") { NSWorkspace.shared.activateFileViewerSelecting([logs]) }
-                    }
-                    Spacer()
-                }
-                .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                if !maker.status.isEmpty {
-                    Text("Last: \(maker.status)").font(Theme.text(11)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                }
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
+                Button("New address…") { confirmNewAddress = true }
+                    .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
             }
         }
         .card(padding: 16)
-        .alert("A new address?", isPresented: $confirmNewAddress) {
-            Button("Cancel", role: .cancel) {}
-            Button("New address", role: .destructive) { Task { await onion.newAddress() } }
-        } message: {
-            Text("The current address stops working for good, for everyone who has it. Your node gets a new address and a new key, which contacts Apple once more at the next answer.")
-        }
-        .sheet(isPresented: $showConsent) {
-            AttestConsentSheet {
-                showConsent = false
-                AttestSupport.agreed = true
-                on = true
-            } onCancel: {
-                showConsent = false
+    }
+
+    /// Other nodes: the ones this Mac knows, checking one by its address,
+    /// and whether this node's address may be passed on.
+    @ViewBuilder private var otherNodesCard: some View {
+        if known.genuineCount == 0 {
+            Text("None yet. Check a node by its address to add it; Lock it checks it again about once a day. Genuine nodes you know can also pass on the ones they know.")
+                .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Button { showKnown.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal").foregroundStyle(Theme.green)
+                    Text(known.genuineCount == 1 ? "1 genuine node known" : "\(known.genuineCount) genuine nodes known").foregroundStyle(Theme.text)
+                    Image(systemName: showKnown ? "chevron.up" : "chevron.down").foregroundStyle(Theme.muted)
+                }
+                .font(Theme.text(12, weight: .medium))
             }
+            .buttonStyle(.plain)
+        }
+        if showKnown || (known.genuineCount == 0 && !known.nodes.isEmpty) {
+            ForEach(known.nodes) { node in
+                HStack(spacing: 8) {
+                    Circle().fill(node.genuine ? Theme.green : Theme.muted.opacity(0.6)).frame(width: 6, height: 6)
+                    Text("\(node.onion.prefix(10))…\(node.onion.dropLast(6).suffix(4))")
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text)
+                        .textSelection(.enabled)
+                    Text(knownDetail(node)).font(Theme.text(11)).foregroundStyle(Theme.muted)
+                    Spacer(minLength: 4)
+                    Button("Remove") { known.remove(node.onion) }
+                        .buttonStyle(.plain).font(Theme.text(11, weight: .medium)).foregroundStyle(Theme.gold)
+                }
+            }
+        }
+        HStack(spacing: 10) {
+            TextField("its .onion address", text: $otherNode)
+                .textFieldStyle(.plain).font(.system(size: 11, design: .monospaced))
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
+                .onSubmit { ask() }
+            TextField("block (optional)", text: $askHeight)
+                .textFieldStyle(.plain).font(.system(size: 11, design: .monospaced))
+                .frame(width: 112)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(Theme.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.line))
+                .help("The block to ask the chain fingerprint for. Empty: the node answers for its newest block minus 100.")
+                .onSubmit { ask() }
+            Button(asker.working ? "Checking…" : "Check") { ask() }
+                .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                .disabled(asker.working || otherNode.isEmpty)
+                .opacity(otherNode.isEmpty ? 0.5 : 1)
+        }
+        if !asker.status.isEmpty {
+            Text(asker.status).font(Theme.text(11)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        settingRow("Share my address with other Go Max nodes",
+                   detail: share ? "On · genuine nodes can pass your address on" : "Off · your node can find others, others cannot find it",
+                   good: share, isOn: $share)
+            .onChange(of: share) { GenuineNodes.sharing = $0 }
+    }
+
+    /// The chain fingerprint every answer carries.
+    @ViewBuilder private var chainCard: some View {
+        Text("Each answer also carries a fingerprint of the chain at a settled block. Later, new Go Max nodes could start much faster from a point many genuine nodes confirm. Nothing uses this yet.")
+            .font(Theme.text(12)).foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 18) {
+            Button(maker.working ? "Working…" : "Make a statement…") { Task { await maker.make() } }
+                .disabled(maker.working)
+            if let logs = AttestLog.folder {
+                Button("Show the logs") { NSWorkspace.shared.activateFileViewerSelecting([logs]) }
+            }
+            Spacer()
+        }
+        .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+        if !maker.status.isEmpty {
+            Text("Last: \(maker.status)").font(Theme.text(11)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }
     }
 
     private var answerDetail: String {
         guard on else { return "Off" }
         guard maker.supported else { return "App Attest is not available on this Mac." }
-        return maker.serving ? "On · this Mac (127.0.0.1:\(String(AttestedStatementMaker.port)))" : "Starting…"
-    }
-
-    private var torDetail: String {
-        guard on else { return "Needs Answer checks" }
-        return tor ? onion.state : "Off · other nodes cannot reach this one"
+        guard maker.serving else { return "Starting…" }
+        guard onion.available else { return "On · this Mac only (no Tor in this build)" }
+        return onion.address != nil ? "On · this Mac and over Tor" : onion.state
     }
 
     private func knownDetail(_ node: GenuineNodes.Node) -> String {
@@ -1779,7 +1781,7 @@ final class GenuineNodes: ObservableObject {
         }
         nodes.removeAll { $0.failures >= Self.maxFailures }
         save()
-        status = "Genuine nodes known: \(genuineCount)."
+        status = genuineCount == 1 ? "1 genuine node known." : "\(genuineCount) genuine nodes known."
         AttestLog.write("Discovery round: \(genuineCount) genuine of \(nodes.count) known.")
     }
 

@@ -7,7 +7,10 @@ struct GoMaxPage: View {
     @ObservedObject private var attest = AttestedStatementMaker.shared
     @State private var confirmRemove = false
     @State private var working = false
-    @State private var showMore = false
+    @State private var showData = false
+    /// Settings opens these pages (Genuine node; How Zecky works › Go Max).
+    var onGenuine: () -> Void = {}
+    var onHow: () -> Void = {}
     @State private var showStillNot = false
     @State private var showCheck = false
     @State private var showWhyPrivate = false
@@ -19,31 +22,15 @@ struct GoMaxPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Go Max", systemImage: "point.3.connected.trianglepath.dotted")
-                    .font(Theme.text(13, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .labelStyle(GoldIconLabelStyle())
-                Text("Your own Zcash node, inside Lock it. It checks every block since Canopy on this Mac, and Lock it reads the chain from it instead of a server.")
-                    .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 if GoMaxNode.isAvailable {
+                    if !node.enabled && !node.hasData {
+                        Text("Your own Zcash node, inside Lock it. It checks every block since Canopy on this Mac, and Lock it reads the chain from it instead of a server.")
+                            .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     GoMaxSwitch(on: node.enabled, busy: working) { switchTo(!node.enabled) }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(GoMaxWords.privateLine)
-                            .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button(showWhyPrivate ? "Less" : "What is this?") { showWhyPrivate.toggle() }
-                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                    }
-                    if showWhyPrivate {
-                        ForEach(GoMaxWords.whyPrivate, id: \.self) { part in
-                            Text(part).font(Theme.text(12)).foregroundStyle(Theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
                     if node.disconnected {
                         Text("Not connected to other Zcash nodes · check this Mac's internet connection. Some networks (office, hotel, guest Wi-Fi) block Zcash nodes. A second Zcash node on the same internet connection, such as Rock it, may also be taking the peers.")
                             .font(Theme.text(13)).foregroundStyle(Theme.gold)
@@ -95,21 +82,26 @@ struct GoMaxPage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if let peers = node.peers, peers > 0, node.phase != .off {
-                        Text(GoMaxWords.peers(peers))
+                    if let summary = summaryLine {
+                        Text(summary).font(Theme.text(12)).foregroundStyle(Theme.muted)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(GoMaxWords.privateLine)
                             .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(showWhyPrivate ? "Less" : "What is this?") { showWhyPrivate.toggle() }
+                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                    }
+                    if showWhyPrivate {
+                        ForEach(GoMaxWords.whyPrivate, id: \.self) { part in
+                            Text(part).font(Theme.text(12)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     supportNotice
-                    if let info = node.info, node.phase != .off {
-                        Text(GoMaxWords.storage(sizeOnDisk: info.sizeOnDisk, retention: node.retention))
-                            .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                    }
                     if let spam = node.spamLine {
                         Text(spam).font(Theme.text(12)).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if node.hasData, node.downloaded.total > 0 {
-                        dataOverview
                     }
                     if node.stoppedWhileStarting || node.retrying {
                         // One calm line, one button; the rest only when asked for.
@@ -138,11 +130,6 @@ struct GoMaxPage: View {
                             .font(Theme.text(12)).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack(spacing: 18) {
-                        Button("Check this computer") { openCheck() }
-                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                        Spacer()
-                    }
                     if PowerSource.read().hasBattery {
                         Toggle(isOn: Binding(get: { node.onlyWhilePluggedIn }, set: { node.onlyWhilePluggedIn = $0 })) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -153,30 +140,37 @@ struct GoMaxPage: View {
                             }
                         }
                         .toggleStyle(.switch).controlSize(.small).tint(Theme.gold)
+                        .padding(.top, 4)
                     }
                 } else {
                     Text("This build of Lock it has no node inside.")
                         .font(Theme.text(13)).foregroundStyle(Theme.muted)
                 }
-
-                Button(showMore ? "Less" : "How Go Max works") { showMore.toggle() }
-                    .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                if showMore {
-                    ForEach(Self.details, id: \.self) { line in
-                        Text(line).font(Theme.text(12)).foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let logs = node.logsFolder, node.hasData {
-                        Button("Show the node's logs") { NSWorkspace.shared.activateFileViewerSelecting([logs]) }
-                            .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
-                    }
-                }
             }
             .card(padding: 16)
 
-            if node.hasData {
-                AdvancedBox(featureOn: attest.serving) { GoMaxAttestCard() }
+            // The rest, one click away (owner, 30 Nov 2026).
+            VStack(spacing: 0) {
+                if GoMaxNode.isAvailable, node.hasData, node.downloaded.total > 0 {
+                    navRow("Data use", detail: "\(GoMaxData.format(node.downloaded.total)) down · \(GoMaxData.format(node.uploaded.total)) up",
+                           open: showData) { withAnimation(.easeOut(duration: 0.15)) { showData.toggle() } }
+                    if showData { dataOverview.padding(.horizontal, 14).padding(.bottom, 12) }
+                }
+                if GoMaxNode.isAvailable {
+                    navRow("This computer", detail: "Disk, memory, power") { openCheck() }
+                }
+                if GoMaxNode.isAvailable, node.hasData {
+                    navRow("Genuine node", experimental: true,
+                           detail: attest.serving ? (GenuineNodes.shared.genuineCount == 0 ? "On · no other nodes yet" : "On · \(GenuineNodes.shared.genuineCount) other node\(GenuineNodes.shared.genuineCount == 1 ? "" : "s")") : "Off",
+                           action: onGenuine)
+                }
+                navRow("How Go Max works", detail: "In How Zecky works", action: onHow)
+                if let logs = node.logsFolder, node.hasData {
+                    navRow("The node's logs", detail: "Show in Finder", last: true) { NSWorkspace.shared.activateFileViewerSelecting([logs]) }
+                }
             }
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line))
 
             if node.hasData {
                 Button { confirmRemove = true } label: {
@@ -208,6 +202,38 @@ struct GoMaxPage: View {
         }
     }
 
+    /// "Connected to 9 other Zcash nodes · 17 GB on this Mac".
+    private var summaryLine: String? {
+        guard node.phase != .off else { return nil }
+        var parts: [String] = []
+        if let peers = node.peers, peers > 0 { parts.append(GoMaxWords.peers(peers)) }
+        if let info = node.info { parts.append("\(GoMaxConfig.formatBytes(info.sizeOnDisk)) on this Mac") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func navRow(_ title: String, experimental: Bool = false, detail: String, open: Bool? = nil,
+                        last: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(title).font(Theme.text(14, weight: .medium)).foregroundStyle(Theme.text)
+                if experimental {
+                    Text("EXPERIMENTAL").font(Theme.text(9, weight: .semibold)).tracking(1)
+                        .foregroundStyle(Theme.red)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .overlay(Capsule().stroke(Theme.red.opacity(0.55)))
+                }
+                Spacer(minLength: 12)
+                Text(detail).font(Theme.text(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                Image(systemName: open == nil ? "chevron.right" : (open! ? "chevron.up" : "chevron.down"))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 14).frame(height: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) { if !last { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 14) } }
+    }
+
     /// What the node downloaded, keeps, removed after checking, and uploaded.
     private var dataOverview: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -218,6 +244,10 @@ struct GoMaxPage: View {
                     dataRow("Removed after check", GoMaxData.removed(downloaded: node.downloaded.total, kept: kept))
                 }
                 dataRow("Uploaded", node.uploaded.total)
+            }
+            if let info = node.info {
+                Text(GoMaxWords.storage(sizeOnDisk: info.sizeOnDisk, retention: node.retention))
+                    .font(Theme.text(11)).foregroundStyle(Theme.muted)
             }
             Text(GoMaxData.footnote)
                 .font(Theme.text(11)).foregroundStyle(Theme.muted)
@@ -262,8 +292,9 @@ struct GoMaxPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else if case .soon(let date) = node.support, node.enabled || node.hasData {
-            Text("This node version follows the chain up to block \(GoMaxSupport.stopHeightText), about \(GoMaxSupport.dateText(date)). The next version comes with a Lock it update before then: nothing to do now. Your Zcash is not affected.")
-                .font(Theme.text(12)).foregroundStyle(Theme.gold)
+            // Muted: nothing to do. Gold only in the last three days.
+            Text("This node version runs to about \(GoMaxSupport.dateText(date)) (block \(GoMaxSupport.stopHeightText)). The next one comes with a Lock it update first: nothing to do now.")
+                .font(Theme.text(12)).foregroundStyle(date.timeIntervalSinceNow < 3 * 86400 ? Theme.gold : Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -288,17 +319,6 @@ struct GoMaxPage: View {
             working = false
         }
     }
-
-    static let details = [
-        "Until the node is up to date, Lock it keeps using your server. Then it switches to the node by itself. Switching Go Max off, or a problem with the node, switches back, and this page says so. The node keeps only recent blocks: when a wallet still has older blocks to check, after adding or restoring a wallet, Lock it reads those from your server and returns to the node afterwards.",
-        "The node connects to other Zcash nodes on the internet, like every node: they see this Mac's internet address, never your wallets, addresses or balance. Lock it talks to the node on this Mac only, and the node accepts no connections from outside: it passes new blocks and transactions on to the nodes it connects to, but your address is never announced as a Zcash node.",
-        "The first check downloads about 350 GB; afterwards a day of new blocks is small. The page counts what the node downloaded, keeps, removed after checking and uploaded, on this Mac only. Better on a connection without a data limit; Lock it says so when macOS reports Low Data Mode or a costly connection.",
-        "Every block since the Canopy upgrade (2020) is checked here, proofs and all. Older blocks are accepted on checkpoints built into the node, as every Zcash node does.",
-        "The node keeps about a month of recent blocks in full, and what every node needs to check new ones. Its files live in Lock it's own folder, left out of Time Machine.",
-        "It runs while Lock it is open. While it is checking or catching up, the Mac does not fall asleep on its own; up to date, it sleeps as usual. On a MacBook, \"Only sync while plugged in\" (on unless you switch it off) pauses checking and catching up on battery, and Lock it reads from your server meanwhile; up to date, the node keeps running on battery.",
-        "Genuine node (experimental, off unless you switch it on): wallets and other nodes that ask over Tor can check that this node is genuine Lock it on a real Mac, signed with Apple's App Attest. Each answer also carries a fingerprint of the chain, which may later help new nodes start faster; nothing uses that yet. Only public chain data is shared. Switching it on contacts Apple once from this Mac's internet address to set up a key; the key is the same in every answer, so answers can be linked to each other, and Apple could link this Mac's internet address to the node's onion address. New address makes a new key (one more contact with Apple).",
-        "Each version of the node follows the chain up to a fixed block, set by its makers, a few weeks after it comes out; this one up to block \(GoMaxSupport.stopHeightText). A Lock it update brings the next version before then. Lock it says so two weeks ahead. At that block the node stops and Lock it asks you: a public server, or wait for the update.",
-    ]
 }
 
 /// The Go Max button on the home screen, above Settings: a brass coin
