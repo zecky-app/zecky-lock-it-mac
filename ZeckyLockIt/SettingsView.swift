@@ -86,11 +86,14 @@ struct SettingsView: View {
     /// Settings is a calm list; each topic opens its own page.
     enum Page: Hashable {
         case security, keys, timeLock, phrase, viewKey, yubiKey, addressBook, business, display, network, goMax, genuineNode, how, about
+        /// Business, one topic per page (build 18): calm, as Go Max.
+        case severalRecipients, watchWallets, businessViewKey, bookkeeping
         /// Where Back leads: the Security pages go back to Security.
         var parent: Page? {
             switch self {
             case .keys, .timeLock, .phrase, .viewKey, .yubiKey: return .security
             case .genuineNode: return .goMax
+            case .severalRecipients, .watchWallets, .businessViewKey, .bookkeeping: return .business
             default: return nil
             }
         }
@@ -114,6 +117,10 @@ struct SettingsView: View {
             case .phrase?: pageBody { phrasePage }
             case .addressBook?: pageBody { addressBookPage }
             case .business?: pageBody { businessPage }
+            case .severalRecipients?: pageBody { severalRecipientsCard }
+            case .watchWallets?: pageBody { watchWalletsCard }
+            case .businessViewKey?: pageBody { viewKeyPage }
+            case .bookkeeping?: pageBody { bookkeepingCard }
             case .display?: pageBody { displayPage }
             case .network?: pageBody { networkPage }
             case .goMax?: pageBody { GoMaxPage(node: goMax,
@@ -149,7 +156,7 @@ struct SettingsView: View {
                 row(.display, "Display", "circle.lefthalf.filled", "\(model.themeMode.label) · Value \(prices.currency.short)")
                 row(.security, "Security", "lock.fill", securitySummary)
                 row(.addressBook, "Address book", "person.crop.circle", addressSummary)
-                row(.business, "Business", "briefcase", WatchOnly.summary(count: model.engine.watchWallets.count))
+                row(.business, "Business", "briefcase", businessSummary)
             }
             list {
                 row(.about, "About", "info.circle", "Version \(version)")
@@ -257,6 +264,9 @@ struct SettingsView: View {
     /// A card of rows without a heading, as on the iPhone.
     private func list<Content: View>(@ViewBuilder _ rows: () -> Content) -> some View {
         VStack(spacing: 0) { rows() }
+            // The last row's divider would show below the rounded corner.
+            .padding(.bottom, -1)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line))
     }
@@ -615,21 +625,24 @@ struct SettingsView: View {
 
     /// Settings › Business: watch a wallet, share a viewing key, export for
     /// bookkeeping. The same pieces as on the home screen and in Activity.
-    @ViewBuilder private var businessPage: some View {
-        card("Watch a wallet", icon: "eye") {
-            Text("Add a wallet from its viewing key, such as your shop's: Lock it shows its balance, payments and memos, and can never spend from it.")
-                .font(Theme.text(12)).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(model.engine.watchWallets, id: \.id) { wallet in
-                Label(WalletNames.display(wallet, lead: false), systemImage: "eye.fill")
-                    .font(Theme.text(13)).foregroundStyle(Theme.text)
-            }
-            HStack {
-                Spacer()
-                SecondaryButton(title: "Watch a wallet") { model.sheet = .watchAdd }.frame(width: 200)
-            }
+    /// Settings › Business: one row per topic, each on its own page.
+    private var businessPage: some View {
+        list {
+            row(.severalRecipients, "Pay several recipients", "person.2", "Up to \(BatchRequest.maxPayments) at once")
+            row(.watchWallets, "Watch a wallet", "eye", model.engine.watchWallets.isEmpty ? "From a viewing key"
+                : WatchOnly.summary(count: model.engine.watchWallets.count))
+            row(.businessViewKey, "Viewing key", "key.viewfinder", "Share read-only access")
+            row(.bookkeeping, "Bookkeeping", "tablecells", "Export payments as CSV")
         }
-        card("Pay several recipients", icon: "person.3") {
+    }
+
+    private var businessSummary: String {
+        let watching = model.engine.watchWallets.count
+        return watching == 0 ? "Several recipients · watch · CSV" : "Several recipients · \(WatchOnly.summary(count: watching))"
+    }
+
+    @ViewBuilder private var severalRecipientsCard: some View {
+        card("Pay several recipients", icon: "person.2") {
             Text("Pay up to \(BatchRequest.maxPayments) recipients in one transaction: a team, bounties, payroll. Type them, pick them from the address book, or import a list from a spreadsheet: one payment per line, address, amount in ZEC and an optional note.")
                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -651,7 +664,25 @@ struct SettingsView: View {
                 .disabled(!model.lockOpen || model.isWatchSelected || model.isSealedSelected)
             }
         }
-        viewKeyPage
+    }
+
+    @ViewBuilder private var watchWalletsCard: some View {
+        card("Watch a wallet", icon: "eye") {
+            Text("Add a wallet from its viewing key, such as your shop's: Lock it shows its balance, payments and memos, and can never spend from it.")
+                .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(model.engine.watchWallets, id: \.id) { wallet in
+                Label(WalletNames.display(wallet, lead: false), systemImage: "eye.fill")
+                    .font(Theme.text(13)).foregroundStyle(Theme.text)
+            }
+            HStack {
+                Spacer()
+                SecondaryButton(title: "Watch a wallet") { model.sheet = .watchAdd }.frame(width: 200)
+            }
+        }
+    }
+
+    @ViewBuilder private var bookkeepingCard: some View {
         card("Bookkeeping", icon: "tablecells") {
             Text("Save every payment of \(model.engine.currentTag.map { "the wallet \($0.name)" } ?? "this wallet") as a CSV file: date, direction, amount, fee, status, block, memo and transaction ID. It opens in Numbers or Excel.")
                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
@@ -970,6 +1001,10 @@ struct SettingsView: View {
         case .yubiKey?: return "YubiKey"
         case .addressBook?: return "Address book"
         case .business?: return "Business"
+        case .severalRecipients?: return "Pay several recipients"
+        case .watchWallets?: return "Watch a wallet"
+        case .businessViewKey?: return "Viewing key"
+        case .bookkeeping?: return "Bookkeeping"
         case .display?: return "Display"
         case .network?: return "Network"
         case .goMax?: return "Go Max"
@@ -997,6 +1032,10 @@ struct SettingsView: View {
         case .yubiKey?: return "A PIN on the key, before it can hold a 25th word."
         case .addressBook?: return "Addresses you send to often, picked by name."
         case .business?: return "For a shop or a business: pay several recipients at once, watch a wallet, share a viewing key, export payments."
+        case .severalRecipients?: return "Up to \(BatchRequest.maxPayments) payments in one transaction."
+        case .watchWallets?: return "See a wallet's payments; never spend from it."
+        case .businessViewKey?: return "Read-only access to a wallet."
+        case .bookkeeping?: return "Every payment as a CSV file."
         case .display?: return "How Lock it looks on this Mac."
         case .network?: return "Where Lock it gets the Zcash chain from."
         case .goMax?: return "Your own Zcash node, on this Mac."
