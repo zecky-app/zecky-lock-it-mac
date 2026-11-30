@@ -32,7 +32,15 @@ needs the exact Rust version installed (`rustup toolchain install 1.100.1`,
 earlier install (`.crates2.json`); its dependency versions in the earlier
 file equal the crate's Cargo.lock. Not yet tried on a second Mac.
 
-Still open: a second Mac, for the helpers and the YubiKey libraries (step 5).
+`scripts/fido-objects.py` (step 5) lists a SHA-256 per object in the three
+YubiKey libraries, per architecture, with the SDK and minimum macOS each
+object records; `--diff A B` compares two saved lists. On this Mac's pinned
+libraries: 2,120 entries; the C objects record SDK 27.2, minimum 13.0; 60
+OpenSSL assembly objects record SDK 0.0.0 (no SDK written by the
+assembler). On a second Mac:
+`scripts/fido-objects.py > mine.txt`, then `--diff` against this Mac's list.
+
+Still open: a second Mac, for the helpers and the YubiKey libraries.
 The table below is what was measured before this, kept as the record.
 
 ## What was measured (30 Nov 2026, before the script)

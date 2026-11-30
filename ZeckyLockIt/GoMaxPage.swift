@@ -241,7 +241,9 @@ struct GoMaxPage: View {
                 dataRow("Downloaded", node.downloaded.total)
                 if let kept = node.kept {
                     dataRow("Kept on this Mac", kept)
-                    dataRow("Removed after check", GoMaxData.removed(downloaded: node.downloaded.total, kept: kept))
+                    if let removed = GoMaxData.removedRow(downloaded: node.downloaded.total, kept: kept) {
+                        dataRow("Removed after check", removed)
+                    }
                 }
                 dataRow("Uploaded", node.uploaded.total)
             }

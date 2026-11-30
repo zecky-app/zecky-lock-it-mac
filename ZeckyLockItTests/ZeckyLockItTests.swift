@@ -921,6 +921,10 @@ final class ZeckyLockItTests: XCTestCase {
 
         XCTAssertEqual(GoMaxData.removed(downloaded: 212.4e9, kept: 18.6e9), 193.8e9, accuracy: 1)
         XCTAssertEqual(GoMaxData.removed(downloaded: 5e9, kept: 18e9), 0)
+        XCTAssertNil(GoMaxData.removedRow(downloaded: 2.1e9, kept: 17e9))
+        XCTAssertNil(GoMaxData.removedRow(downloaded: 1e9 + 0.4e6, kept: 1e9))
+        XCTAssertEqual(GoMaxData.removedRow(downloaded: 1e9 + 0.5e6, kept: 1e9), 0.5e6)
+        XCTAssertEqual(GoMaxData.format(0.5e6), "1 MB")
         XCTAssertEqual(GoMaxData.format(212.4e9), "212.4 GB")
         XCTAssertEqual(GoMaxData.format(980e6), "980 MB")
     }

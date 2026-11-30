@@ -705,6 +705,13 @@ enum GoMaxData {
     /// Never below zero: the overview never claims more removed than downloaded.
     static func removed(downloaded: Double, kept: Double) -> Double { max(0, downloaded - kept) }
 
+    /// The "Removed after check" row only when there is something to show: it
+    /// would read "0 MB" below half a megabyte (a fresh node keeps all it got).
+    static func removedRow(downloaded: Double, kept: Double) -> Double? {
+        let r = removed(downloaded: downloaded, kept: kept)
+        return r >= 0.5e6 ? r : nil
+    }
+
     /// "212.4 GB", "980 MB": one decimal for gigabytes, US style.
     static func format(_ bytes: Double) -> String {
         let us = Locale(identifier: "en_US")
