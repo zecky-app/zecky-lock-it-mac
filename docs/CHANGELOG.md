@@ -2,6 +2,23 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 18 (in progress)
+
+- **Pay several recipients in one transaction.** Up to 50, all of them or
+  none: Send › Several recipients, or Settings › Business › Pay several
+  recipients. Type the rows, pick names from the address book, paste many
+  addresses at once, set the same amount for each, or import a list (one
+  payment per line: address, amount in ZEC, note). Every row is checked;
+  the receipt shows each one, exact to the zat, before anything is sent.
+  A ZIP-321 request for several recipients (address.2, amount.2, …), which
+  build 17 refused, now opens the same screen and is paid in full or not at
+  all. Tested on Mainnet: 3 recipients, one transaction, notes intact.
+- **Activity:** such a payment is one line ("Sent to 3 recipients") that
+  opens to every recipient with amount and note; the CSV export has a row
+  for each, with the fee on the first.
+- **Settings › Business** is a calm list: Pay several recipients, Watch a
+  wallet, Viewing key, Bookkeeping, each on its own page.
+
 ## Build 17 (0.2.0, 30 Nov 2026)
 
 - **The value of your balance, also over Tor.** CoinGecko alone often

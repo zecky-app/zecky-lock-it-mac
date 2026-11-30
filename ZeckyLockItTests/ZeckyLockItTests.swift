@@ -2209,6 +2209,22 @@ final class CodeIdentityTests: XCTestCase {
         XCTAssertNil(ActivityCSV.row(got, memo: nil).fee)
         XCTAssertEqual(ActivityCSV.row(got, memo: nil).status, "waiting")
 
+        // Build 18: a payment to several recipients is a row per recipient;
+        // the fee once, so everything adds up to what left the wallet.
+        let batch = WalletEngine.ActivityItem(id: Data([4]), kind: .sent, amount: 80_000, date: when, state: .confirmed,
+                                              minedHeight: 3_628_600, fee: 20_000, recipients: 3)
+        let paid = [WalletEngine.PaidLine(id: "a", address: "u1alice", amount: 10_000, note: nil),
+                    WalletEngine.PaidLine(id: "b", address: "u1bob", amount: 20_000, note: "Batch test"),
+                    WalletEngine.PaidLine(id: "c", address: "u1carol", amount: 30_000, note: nil)]
+        let batchRows = ActivityCSV.rows(batch, lines: paid) { $0 == "u1alice" ? "Alice" : nil }
+        XCTAssertEqual(batchRows.map(\.description),
+                       ["Sent to 3 recipients · 1 of 3 · Alice", "Sent to 3 recipients · 2 of 3 · u1bob", "Sent to 3 recipients · 3 of 3 · u1carol"])
+        XCTAssertEqual(batchRows.map(\.amount), [10_000, 20_000, 30_000])
+        XCTAssertEqual(batchRows.map(\.fee), [20_000, nil, nil])
+        XCTAssertEqual(batchRows.map(\.memo), [nil, "Batch test", nil])
+        XCTAssertEqual(Set(batchRows.map(\.txid)), [batch.txid])
+        XCTAssertEqual(batchRows.reduce(0) { $0 + $1.amount + ($1.fee ?? 0) }, batch.amount)
+
         let data = ActivityCSV.file([row], zone: zone)
         XCTAssertEqual(Array(data.prefix(3)), [0xEF, 0xBB, 0xBF], "UTF-8 byte order mark")
         let text = String(decoding: data.dropFirst(3), as: UTF8.self)

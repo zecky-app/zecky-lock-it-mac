@@ -1214,7 +1214,17 @@ final class WalletEngine: ObservableObject {
     /// note. Read from this Mac's own wallet data; nothing is sent.
     func csvRows() async -> [ActivityCSV.Row] {
         var rows: [ActivityCSV.Row] = []
-        for item in activity { rows.append(ActivityCSV.row(item, memo: await note(for: item.id))) }
+        for item in activity {
+            // A payment to several recipients: a row for each (build 18).
+            if (item.recipients ?? 0) > 1 {
+                let lines = await paidLines(for: item.id)
+                if lines.count > 1 {
+                    rows += ActivityCSV.rows(item, lines: lines) { Contacts.name(for: $0) }
+                    continue
+                }
+            }
+            rows.append(ActivityCSV.row(item, memo: await note(for: item.id)))
+        }
         return rows
     }
 
@@ -1730,6 +1740,21 @@ enum ActivityCSV {
         let description = !received && amount == 0 && item.texStep == nil ? "Moved inside the wallet · fee" : item.title
         return Row(date: item.date, received: received, description: description, amount: amount,
                    fee: received ? nil : item.fee, status: status, block: item.minedHeight, memo: memo, txid: item.txid)
+    }
+
+    /// A payment to several recipients, one row each: who (a saved name,
+    /// or the full address), what they got and their note. The fee is on
+    /// the first row only, so the amounts and fees add up to what left the
+    /// wallet; every row has the same transaction ID.
+    nonisolated static func rows(_ item: WalletEngine.ActivityItem, lines: [WalletEngine.PaidLine],
+                                 name: (String) -> String?) -> [Row] {
+        let base = row(item, memo: nil)
+        return lines.enumerated().map { i, line in
+            Row(date: base.date, received: false,
+                description: "Sent to \(lines.count) recipients · \(i + 1) of \(lines.count) · \(name(line.address) ?? line.address)",
+                amount: line.amount, fee: i == 0 ? base.fee : nil, status: base.status, block: base.block,
+                memo: line.note, txid: base.txid)
+        }
     }
 
     /// 8 decimals, no rounding: 123456789 zatoshi is 1.23456789.

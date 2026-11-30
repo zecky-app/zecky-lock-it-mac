@@ -1444,13 +1444,17 @@ struct HowItWorks: View {
             "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
             "Reading the chain from a server does not use Tor yet.",
         ]),
-        Chapter(title: "For business", icon: "briefcase", summary: "Watch a shop wallet, share a viewing key, export.", essentials: [
+        Chapter(title: "For business", icon: "briefcase", summary: "Pay several recipients, watch a wallet, export.", essentials: [
+            "Pay several recipients pays up to 50 people in one transaction: all of them, or none. Type them, pick them from the address book, paste many addresses at once, or import a list (address, amount in ZEC, note). Every row is checked, and the receipt shows each one with its amount and note before anything is sent.",
             "Watch a wallet from its viewing key, such as your shop's: Lock it shows its balance, payments and memos, and can never spend from it. Receive shows its shielded address only.",
             "Export CSV saves every payment of a wallet for your bookkeeping: date, direction, amount, fee, status, block, memo and transaction ID.",
         ], more: [
             "A viewing key sees every payment in and out, past and future, and cannot be taken back once shared. Settings › Business shows it as text and as a QR code, after your keys, and hides it from screenshots.",
             "Adding a wallet with an older start checks those older blocks in the background. Your other wallets stay up to date and can send meanwhile; payments found in old blocks go to Activity without a message.",
-            "In the CSV, amounts are in ZEC with 8 decimals, times are this Mac's local time with its offset, and a memo never runs as a spreadsheet formula.",
+            "In the CSV, amounts are in ZEC with 8 decimals, times are this Mac's local time with its offset, and a memo never runs as a spreadsheet formula. A payment to several recipients has a row for each, with the fee on the first, and the same transaction ID.",
+            "A payment request for several recipients (ZIP 321) opens the same screen. Lock it rebuilds it from the rows it checked, so what the receipt shows is what is paid; if it would need more than one transaction, it is refused instead of paid in part.",
+            "Activity shows such a payment as one line, Sent to 3 recipients; its details open to every recipient. Their order may differ from yours: a shielded transaction shuffles its outputs on purpose.",
+            "Several recipients are paid with Lock it's own key. TEX addresses take two steps, so they are paid one at a time.",
         ]),
         Chapter(title: "On this Mac", icon: "laptopcomputer", summary: "Where your data lives.", essentials: [
             "Your history (amounts and dates, never the words) is kept in Lock it's own protected folder and left out of Time Machine. Keep FileVault on so the whole disk is encrypted as well.",
