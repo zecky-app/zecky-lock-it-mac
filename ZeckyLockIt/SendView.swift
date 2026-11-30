@@ -158,7 +158,7 @@ struct SendView: View {
             var seed = try wallet.seed()
             defer { Wipe.bytes(&seed) }
             stage = .done(try await engine.send(plan, seed: seed))
-            if !plan.toSelf { sentTo = plan.to }
+            if !plan.toSelf && plan.batch == nil { sentTo = plan.to }
             opened = nil
             onReleased()
         } catch {
@@ -202,6 +202,9 @@ struct SendComposer: View {
     @State private var memo = ""
     @State private var showBook = false
     @State private var notUpToDate = false
+    /// A pasted request for several recipients (build 18): paid in one
+    /// transaction, all or nothing. Only with Lock it's own key.
+    @State private var batch: BatchRequest?
 
     private var spendable: Int64 { engine.spendable(of: account) }
     /// Zcash already in the wallet but not yet usable: it waits for its
@@ -216,7 +219,9 @@ struct SendComposer: View {
 
     var body: some View {
         Group {
-            if let plan { review(plan) } else { form }
+            if let plan { if let b = plan.batch { batchReview(plan, b) } else { review(plan) } }
+            else if let batch { batchForm(batch) }
+            else { form }
         }
         // Checked again with every new block, so the note goes away as soon
         // as the earlier payment is in one.
@@ -448,6 +453,131 @@ struct SendComposer: View {
         .padding(.vertical, 6)
     }
 
+    // MARK: Several recipients (build 18)
+
+    /// The pasted request, every payment on its own row, before pricing.
+    private func batchForm(_ batch: BatchRequest) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    fieldLabel("PAYMENT REQUEST")
+                    Spacer()
+                    Text("\(batch.payments.count) recipients").font(Theme.text(12, weight: .semibold)).foregroundStyle(Theme.gold)
+                }
+                batchRows(batch)
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+                receiptRow("They receive in total", exactMoney(batch.total), strong: true)
+                Text("\(Amount.text(spendable, unit)) available" + fromWallet.map { " in \($0.name)" }.orEmpty + ". The fee is on the next screen.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted)
+            }
+            .card(padding: 16)
+            if engine.hasUndelivered {
+                note("A payment has not been sent yet. Lock it keeps trying; a new payment is possible once that one is sent or has expired.", Theme.gold)
+            } else if waiting {
+                note("A payment is still on its way. Wait for it to arrive before sending again.", Theme.gold)
+            }
+            if notUpToDate { note("Wait until the wallet is up to date. Nothing is created until then.", Theme.gold) }
+            if let problem { note(problem, Theme.red) }
+            Spacer(minLength: 0)
+            HStack {
+                QuietButton(title: "Clear") {
+                    withAnimation(.easeInOut(duration: 0.2)) { self.batch = nil }
+                    problem = nil
+                }
+                .frame(width: 140)
+                Spacer()
+                PrimaryButton(title: working ? "Checking…" : "Check",
+                              enabled: !working && engine.status == .upToDate && !engine.hasUndelivered) {
+                    Task { await makeBatchPlan(batch) }
+                }
+                .frame(width: 180)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    /// Every payment: its number, who (a saved name, or the address
+    /// shortened), whether it carries a note, and the amount.
+    @ViewBuilder private func batchRows(_ batch: BatchRequest) -> some View {
+        if batch.payments.count <= 5 {
+            batchList(batch)
+        } else {
+            ScrollView { batchList(batch) }.frame(height: 190)
+        }
+    }
+
+    private func batchList(_ batch: BatchRequest) -> some View {
+            VStack(spacing: 0) {
+                ForEach(Array(zip(batch.payments.indices, batch.payments)), id: \.0) { i, p in
+                    if i > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i + 1)").font(Theme.text(11, weight: .semibold)).foregroundStyle(Theme.muted)
+                            .frame(width: 20, alignment: .trailing)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Contacts.name(for: p.address) ?? Contacts.short(p.address))
+                                .font(Contacts.name(for: p.address) == nil ? .system(size: 12, design: .monospaced) : Theme.text(13, weight: .medium))
+                                .textSelection(.enabled)
+                            if let memo = p.memo {
+                                Label(memo.count > 48 ? String(memo.prefix(48)) + "…" : memo, systemImage: "text.bubble")
+                                    .font(Theme.text(11)).foregroundStyle(Theme.muted).lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Text(Amount.exact(batch.amounts[i], unit)).font(Theme.text(13, weight: .semibold))
+                    }
+                    .padding(.vertical, 7)
+                }
+            }
+    }
+
+    /// The receipt for several recipients: every row, then the sums.
+    private func batchReview(_ plan: WalletEngine.SendPlan, _ batch: BatchRequest) -> some View {
+        let total = plan.amount + plan.fee
+        let left = Swift.max(0, spendable - total)
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 0) {
+                if let from = fromWallet {
+                    receiptRow("From", from.name, strong: true, accent: true)
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
+                }
+                batchRows(batch)
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
+                receiptRow("Payments", "\(batch.payments.count), in one transaction")
+                receiptRow("They receive in total", exactMoney(plan.amount))
+                receiptRow("Network fee", Amount.exact(plan.fee, unit))
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
+                receiptRow("Total sent", exactMoney(total), strong: true)
+                receiptRow("Stays locked", exactMoney(left), accent: true)
+            }
+            .card(padding: 18)
+            note("All of them, or none: one transaction pays every row above.", Theme.muted)
+            if let reviewNote { note(reviewNote, Theme.muted) }
+            Spacer(minLength: 0)
+            HStack {
+                QuietButton(title: "Change") { self.plan = nil }.frame(width: 140)
+                Spacer()
+                PrimaryButton(title: "Send to \(batch.payments.count) recipients" + fromWallet.map { " from \($0.name)" }.orEmpty) {
+                    onConfirm(plan)
+                }
+                .frame(width: fromWallet == nil ? 260 : 340)
+            }
+        }
+    }
+
+    /// Exact to the zat, with the value: several small amounts must add up
+    /// on the receipt, so nothing is rounded to "<0.001".
+    private func exactMoney(_ zatoshi: Int64) -> String {
+        Amount.exact(zatoshi, unit) + (prices.value(of: zatoshi).map { "  \($0)" } ?? "")
+    }
+
+    private func makeBatchPlan(_ batch: BatchRequest) async {
+        problem = nil
+        working = true
+        defer { working = false }
+        do { plan = try await engine.planBatch(batch, from: account) }
+        catch { problem = WalletEngine.planProblem(error) }
+    }
+
     // MARK: Helpers
 
     private func fieldLabel(_ text: String) -> some View {
@@ -462,6 +592,17 @@ struct SendComposer: View {
     private func applyRequest(_ text: String) {
         guard PaymentRequest.isRequest(text) else { return }
         do {
+            if let several = try BatchRequest.from(text) {
+                to = ""
+                requestNote = nil
+                guard purpose == .lock else {
+                    problem = "A request for several recipients is paid with Lock it's own key, not from a signing device. Nothing was filled in."
+                    return
+                }
+                problem = nil
+                withAnimation(.easeInOut(duration: 0.2)) { batch = several }
+                return
+            }
             let r = try PaymentRequest.parse(text)
             to = r.address
             if let amount = r.amount { fiat = false; unit = .zec; max = false; amountText = amount }

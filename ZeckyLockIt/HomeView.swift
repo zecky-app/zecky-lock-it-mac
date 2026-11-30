@@ -1071,6 +1071,10 @@ struct PaymentDetail: View {
     @State private var note: String?
     @State private var working = false
     @State private var ownNodeNote: String?
+    /// A payment to several recipients: who got what, opened on a click.
+    @State private var recipientLines: [WalletEngine.PaidLine] = []
+    @State private var showPaid = false
+    private var several: Bool { (item.recipients ?? 0) > 1 }
 
     private static let dateFormat: DateFormatter = {
         let f = DateFormatter()
@@ -1124,9 +1128,11 @@ struct PaymentDetail: View {
                 line("Status", status, tint: item.state == .waiting ? Theme.gold : Theme.text)
                 if let date = item.date { line("When", Self.dateFormat.string(from: date)) }
                 if let mined = item.minedHeight { line("Block", mined.formatted(.number.locale(Locale(identifier: "en_US")))) }
-                if let note { line("Private note", note) }
+                if let note, !several { line("Private note", note) }
             }
             .card(padding: 4)
+
+            if several && !recipientLines.isEmpty { recipientsCard }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("TRANSACTION ID").font(Theme.text(11, weight: .semibold)).tracking(1.4).foregroundStyle(Theme.muted)
@@ -1165,7 +1171,56 @@ struct PaymentDetail: View {
             }
             Spacer(minLength: 0)
         }
-        .task(id: item.id) { note = await engine.note(for: item.id) }
+        .task(id: item.id) {
+            note = await engine.note(for: item.id)
+            if several { recipientLines = await engine.paidLines(for: item.id) }
+        }
+    }
+
+    /// One line that opens to every recipient, smoothly.
+    private var recipientsCard: some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { showPaid.toggle() }
+            } label: {
+                HStack {
+                    Text("\(recipientLines.count) recipients").font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Text(showPaid ? "Hide" : "Show").font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.gold)
+                        .rotationEffect(.degrees(showPaid ? 180 : 0))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showPaid {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(recipientLines) { p in
+                            Rectangle().fill(Theme.line).frame(height: 1)
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Contacts.name(for: p.address) ?? Contacts.short(p.address))
+                                        .font(Contacts.name(for: p.address) == nil ? .system(size: 12, design: .monospaced) : Theme.text(13, weight: .medium))
+                                        .textSelection(.enabled)
+                                    if let n = p.note {
+                                        Text(n).font(Theme.text(11)).foregroundStyle(Theme.muted).lineLimit(2)
+                                    }
+                                }
+                                Spacer(minLength: 8)
+                                Text(amount(p.amount)).font(Theme.text(13, weight: .medium))
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                        }
+                    }
+                }
+                .frame(maxHeight: 220)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .card(padding: 4)
+        .clipped()
     }
 
     /// `strong`: the first line, which says what kind of payment this is.

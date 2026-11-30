@@ -345,10 +345,14 @@ final class WalletEngine: ObservableObject {
         /// wallet. Both carry the tex1 receiver here.
         var texReceiver: String? = nil
         var texStep: Int? = nil
+        /// How many other addresses one sent transaction paid; more than one
+        /// is a payment to several recipients (build 18).
+        var recipients: Int? = nil
 
         var title: String {
             if kind == .received { return "Received" }
             if undelivered { return "Payment" }
+            if let n = recipients, n > 1 { return "Sent to \(n) recipients" }
             switch texStep {
             case 1: return "TEX payment"
             case 2: return "TEX payment · forwarding fee"
@@ -387,6 +391,29 @@ final class WalletEngine: ObservableObject {
     /// Receivers already looked up, per transaction (a mined one never changes).
     private var recipientsChecked: Set<Data> = []
     private var texReceivers: [Data: String] = [:]
+    private var recipientCounts: [Data: Int] = [:]
+    private var overviews: [Data: ZcashTransaction.Overview] = [:]
+
+    /// One recipient of a sent transaction, from the wallet's own data.
+    struct PaidLine: Identifiable, Equatable {
+        let id: String
+        let address: String
+        let amount: Int64
+        let note: String?
+    }
+
+    /// Who a sent transaction paid and how much, change left out: for the
+    /// details of a payment to several recipients in Activity.
+    func paidLines(for id: Data) async -> [PaidLine] {
+        guard let synchronizer, let tx = overviews[id] else { return [] }
+        let outputs = await synchronizer.getTransactionOutputs(for: tx)
+        return outputs.compactMap { o -> PaidLine? in
+            guard !o.isChange, case .address(let r) = o.recipient else { return nil }
+            let note = o.memo?.toString()?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return PaidLine(id: "\(o.pool)-\(o.index)", address: r.stringEncoded, amount: o.value.amount,
+                            note: note?.isEmpty == false ? note : nil)
+        }
+    }
 
     /// The network's latest block, from the engine's state.
     @Published var networkHeight: Int = 0 {
@@ -762,6 +789,8 @@ final class WalletEngine: ObservableObject {
         /// they do not need the open lock. Only set by planLockIn and
         /// planIronwoodMove.
         var staysInWallet = false
+        /// A payment to several recipients in one transaction (build 18).
+        var batch: BatchRequest? = nil
     }
 
     enum SendOutcome {
@@ -906,6 +935,56 @@ final class WalletEngine: ObservableObject {
         else { throw SendError.tooLittle }
         let fee = proposal.totalFeeRequired().amount
         return SendPlan(proposal: proposal, to: "Lock it in", amount: max(0, outsideTheLock - fee), fee: fee, toSelf: true, staysInWallet: true)
+    }
+
+    /// Why a batch cannot be paid, row by row, before the engine is asked.
+    enum BatchProblem: Error, CustomStringConvertible, Equatable {
+        case badAddress(Int), noteToPublic(Int), tex(Int), notSaved(Int), severalTransactions
+        var description: String {
+            switch self {
+            case .badAddress(let n): return "Payment \(n) in this request is not to a valid Zcash address. Nothing was sent."
+            case .noteToPublic(let n): return "Payment \(n) has a private note but goes to a public (transparent) address, which cannot carry one. Nothing was sent."
+            case .tex(let n): return "Payment \(n) goes to a TEX address, which takes two steps. Pay TEX addresses one at a time. Nothing was sent."
+            case .notSaved(let n): return "Payment \(n) is not to a saved address, and only saved addresses can be used. Nothing was sent."
+            case .severalTransactions: return "This request would need more than one transaction, so it could be paid only in part. Nothing was sent."
+            }
+        }
+    }
+
+    /// Checks every row: a valid mainnet address, no note to a public
+    /// address, no TEX (two steps), and saved when only saved addresses may
+    /// be used. Row numbers start at 1, as on the receipt.
+    nonisolated static func checkBatch(_ batch: BatchRequest, onlySaved: Bool, saved: (String) -> Bool) throws {
+        for (i, p) in batch.payments.enumerated() {
+            guard let recipient = try? Recipient(p.address, network: .mainnet) else { throw BatchProblem.badAddress(i + 1) }
+            if case .tex = recipient { throw BatchProblem.tex(i + 1) }
+            if p.memoBytes?.isEmpty == false, case .transparent = recipient { throw BatchProblem.noteToPublic(i + 1) }
+            if onlySaved && !saved(p.address) { throw BatchProblem.notSaved(i + 1) }
+        }
+    }
+
+    /// Prices a payment to every recipient of `batch` in one transaction,
+    /// from `from` (nil: the wallet on the key ring). The engine reads the
+    /// request Lock it rebuilt from the checked rows (BatchRequest.uri).
+    func planBatch(_ batch: BatchRequest, from: AccountUUID? = nil) async throws -> SendPlan {
+        guard let synchronizer, let account = from ?? current else { throw EngineError.notReady }
+        try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
+        try requireCaughtUp()
+        try Self.checkBatch(batch, onlySaved: Contacts.onlySaved) { Contacts.name(for: $0) != nil }
+        let spendable = self.spendable(of: account)
+        guard batch.total > 0 else { throw SendError.tooLittle }
+        do {
+            let proposal = try await synchronizer.proposefulfillingPaymentURI(batch.uri, accountUUID: account)
+            // One transaction, or nothing: never a request paid in part.
+            guard proposal.transactionCount() == 1 else { throw BatchProblem.severalTransactions }
+            return SendPlan(proposal: proposal, to: "\(batch.payments.count) recipients", amount: batch.total,
+                            fee: proposal.totalFeeRequired().amount, toSelf: false, batch: batch)
+        } catch let problem as BatchProblem {
+            throw problem
+        } catch {
+            if batch.total > spendable { throw SendError.notEnough }
+            throw error
+        }
     }
 
     /// Prices a payment from `from` (nil: the wallet on the key ring).
@@ -1221,8 +1300,14 @@ final class WalletEngine: ObservableObject {
                 return nil
             }.first
             if let tex { texReceivers[tx.rawID] = tex }
+            let outputs = await synchronizer.getTransactionOutputs(for: tx)
+            recipientCounts[tx.rawID] = outputs.filter { o in
+                guard !o.isChange, case .address = o.recipient else { return false }
+                return true
+            }.count
             if tx.minedHeight != nil { recipientsChecked.insert(tx.rawID) }
         }
+        for tx in txs { overviews[tx.rawID] = tx }
         activity = txs.filter { $0.accountUUID == current }.map { tx in
             let kind: ActivityItem.Kind = tx.isSentTransaction ? .sent : .received
             let state: ActivityItem.State
@@ -1234,7 +1319,8 @@ final class WalletEngine: ObservableObject {
                                 minedHeight: tx.minedHeight.map { Int($0) },
                                 undelivered: state == .waiting && Undelivered.ids.contains(tx.rawID),
                                 fee: kind == .sent ? tx.fee.map { Int64($0.amount) } : nil,
-                                texReceiver: texReceivers[tx.rawID])
+                                texReceiver: texReceivers[tx.rawID],
+                                recipients: kind == .sent ? recipientCounts[tx.rawID] : nil)
         }
         .sorted { ($0.date ?? .distantFuture) > ($1.date ?? .distantFuture) }
         activity = ActivityItem.markTexSteps(activity)

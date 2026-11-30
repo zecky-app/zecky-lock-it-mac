@@ -176,6 +176,64 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(PaymentRequest.isRequest("  ZCASH:u1abc"))
     }
 
+    /// Build 18: a request for several recipients is read in full, every
+    /// field checked, or refused as a whole; never paid in part.
+    func testBatchRequestsAreReadInFullOrRefused() throws {
+        // Numbered 1 to 3 (as tested in the app on 30 Nov 2026).
+        let b = try XCTUnwrap(BatchRequest.from("zcash:?address.1=u1a&amount.1=0.0001&address.2=u1b&amount.2=0.0002&address.3=u1c&amount.3=0.0003"))
+        XCTAssertEqual(b.payments.map(\.address), ["u1a", "u1b", "u1c"])
+        XCTAssertEqual(b.amounts, [10_000, 20_000, 30_000])
+        XCTAssertEqual(b.total, 60_000)
+        // The first without a number, then .2 and .3, in any order of fields.
+        let c = try XCTUnwrap(BatchRequest.from("zcash:?amount.3=3&address.2=u1b&address=u1a&amount=1&amount.2=2&address.3=u1c"))
+        XCTAssertEqual(c.payments.map(\.address), ["u1a", "u1b", "u1c"])
+        XCTAssertEqual(c.amounts, [100_000_000, 200_000_000, 300_000_000])
+        // The address before "?" is the first payment.
+        XCTAssertEqual(try XCTUnwrap(BatchRequest.from("zcash:u1a?amount=1&address.2=u1b&amount.2=2")).payments.count, 2)
+        // One recipient is the normal Send form, not a batch.
+        XCTAssertNil(try BatchRequest.from("zcash:u1a?amount=1"))
+        XCTAssertNil(try BatchRequest.from("zcash:?address.4=u1a&amount.4=1"))
+
+        // Rebuilt for the engine from what was read; the note's bytes unchanged.
+        let memo = try XCTUnwrap(BatchRequest.from("zcash:?address=u1a&amount=1&memo=SGVsbG8&address.7=u1b&amount.7=0.5&label.7=Bob"))
+        XCTAssertEqual(memo.uri, "zcash:?address=u1a&amount=1&memo=SGVsbG8&address.2=u1b&amount.2=0.5")
+        XCTAssertEqual(memo.payments[0].memo, "Hello")
+        XCTAssertEqual(memo.payments[1].label, "Bob")
+        let raw = try XCTUnwrap(BatchRequest.from("zcash:?address=u1a&amount=1&memo=_w&address.2=u1b&amount.2=1"))
+        XCTAssertEqual(raw.payments[0].memoBytes, Data([0xFF]))
+        XCTAssertEqual(raw.payments[0].memo, "(a note that is not text)")
+        XCTAssertTrue(raw.uri.contains("memo=_w"))
+        XCTAssertEqual(try XCTUnwrap(BatchRequest.from(raw.uri)).payments[0].memoBytes, Data([0xFF]))
+
+        func refused(_ text: String, _ problem: PaymentRequest.Problem, line: UInt = #line) {
+            XCTAssertThrowsError(try BatchRequest.from(text), line: line) {
+                XCTAssertEqual($0 as? PaymentRequest.Problem, problem, line: line)
+            }
+        }
+        refused("zcash:?address=u1a&amount=1&address.2=u1b", .missingAmount(2))
+        refused("zcash:?address=u1a&amount=1&amount.2=2", .noAddressIn(2))
+        refused("zcash:?address=u1a&amount=1&address.02=u1b&amount.02=1", .badIndex)
+        refused("zcash:?address=u1a&amount=1&address.0=u1b&amount.0=1", .badIndex)
+        refused("zcash:?address=u1a&amount=1&address.10000=u1b&amount.10000=1", .badIndex)
+        refused("zcash:?address=u1a&amount=1&address.2=u1b&amount.2=1&amount.2=5", .repeated)
+        refused("zcash:?address=u1a&amount=1&address.2=u1b&amount.2=0", .badAmount)
+        refused("zcash:?address=u1a&amount=1&address.2=u1b&amount.2=1&memo.2=%%%", .badMemo)
+        refused("zcash:?address=u1a&amount=1&address.2=u1b&amount.2=1&req-x.2=1", .unsupported)
+        refused("zcash:u1a?address=u1b&amount=1&address.2=u1c&amount.2=1", .repeated)
+        let many = (1...51).map { "address.\($0)=u1x\($0)&amount.\($0)=1" }.joined(separator: "&")
+        refused("zcash:?" + many, .tooMany(51))
+        let fifty = (1...50).map { "address.\($0)=u1x\($0)&amount.\($0)=1" }.joined(separator: "&")
+        XCTAssertEqual(try XCTUnwrap(BatchRequest.from("zcash:?" + fifty)).payments.count, 50)
+        // The one-recipient reader still refuses several, as before.
+        XCTAssertThrowsError(try PaymentRequest.parse("zcash:?address.1=u1a&amount.1=1&address.2=u1b&amount.2=1")) {
+            XCTAssertEqual($0 as? PaymentRequest.Problem, .severalRecipients)
+        }
+        // Every row is checked before the engine is asked: row numbers from 1.
+        XCTAssertThrowsError(try WalletEngine.checkBatch(b, onlySaved: false) { _ in true }) {
+            XCTAssertEqual($0 as? WalletEngine.BatchProblem, .badAddress(1))
+        }
+    }
+
     func testAddressesAreGroupedInFours() {
         XCTAssertEqual(Contacts.grouped("abcdefghij"), "abcd efgh ij")
     }

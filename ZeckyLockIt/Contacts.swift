@@ -262,17 +262,25 @@ struct ContactsCard: View {
 }
 
 /// A ZIP-321 payment request ("zcash:<address>?amount=0.5&memo=…"), as made
-/// by Lock more's Request an amount and by other Zcash wallets. Lock it
-/// pays one recipient per release, so a request for several is refused
-/// instead of quietly paying only the first (self-audit F4).
+/// by Lock more's Request an amount and by other Zcash wallets. `parse`
+/// reads a request for one recipient; a request for several goes through
+/// `BatchRequest` (build 18), which reads every payment or none, so a
+/// request is never quietly paid only in part (self-audit F4).
 struct PaymentRequest: Equatable {
     var address: String
     var amount: String?
     var memo: String?
     var label: String?
+    /// The note's bytes exactly as requested (ZIP 321: sent unchanged).
+    var memoBytes: Data? = nil
+
+    static func == (a: PaymentRequest, b: PaymentRequest) -> Bool {
+        a.address == b.address && a.amount == b.amount && a.memo == b.memo && a.label == b.label
+    }
 
     enum Problem: Error, Equatable, CustomStringConvertible {
         case notARequest, severalRecipients, noAddress, badAmount, badMemo, unsupported, repeated
+        case badIndex, tooMany(Int), missingAmount(Int), noAddressIn(Int)
         var description: String {
             switch self {
             case .notARequest: return "That is not a Zcash payment request."
@@ -282,6 +290,10 @@ struct PaymentRequest: Equatable {
             case .badMemo: return "The note in this payment request could not be read."
             case .unsupported: return "This payment request asks for something Lock it does not support, so nothing was filled in. Ask the sender for a plain request."
             case .repeated: return "This payment request names the same field twice, so it cannot be read safely. Nothing was filled in."
+            case .badIndex: return "This payment request numbers its payments in a way Lock it cannot read safely. Nothing was filled in."
+            case .tooMany(let n): return "This request pays \(n) recipients; Lock it pays at most \(BatchRequest.maxPayments) in one go. Nothing was filled in."
+            case .missingAmount(let n): return "Payment \(n) in this request has no amount. In a request for several recipients every payment needs one. Nothing was filled in."
+            case .noAddressIn(let n): return "Payment \(n) in this request has no address. Nothing was filled in."
             }
         }
     }
@@ -290,13 +302,26 @@ struct PaymentRequest: Equatable {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("zcash:")
     }
 
+    /// A request for exactly one recipient.
     static func parse(_ text: String) throws -> PaymentRequest {
+        let all = try parseAll(text)
+        guard all.count == 1 else { throw Problem.severalRecipients }
+        return all[0]
+    }
+
+    /// Every payment in a request, in the order of their numbers (the one
+    /// without a number first). Every field of every payment is checked
+    /// before anything is returned: one bad field refuses the whole request.
+    static func parseAll(_ text: String) throws -> [PaymentRequest] {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isRequest(t) else { throw Problem.notARequest }
         let rest = String(t.dropFirst("zcash:".count))
         let parts = rest.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-        var address = String(parts.first ?? "")
-        var amount: String?, memo: String?, label: String?
+        // Index 0 is the payment without a number ("address", "amount").
+        var payments: [Int: PaymentRequest] = [:]
+        func payment(_ i: Int) -> PaymentRequest { payments[i] ?? PaymentRequest(address: "") }
+        let pathAddress = String(parts.first ?? "")
+        if !pathAddress.isEmpty { payments[0] = PaymentRequest(address: pathAddress) }
         if parts.count == 2 {
             var seen = Set<String>()
             for pair in parts[1].split(separator: "&") {
@@ -308,30 +333,114 @@ struct PaymentRequest: Equatable {
                 if rawKey.hasPrefix("req-") { throw Problem.unsupported }
                 guard seen.insert(rawKey).inserted else { throw Problem.repeated }
                 let value = kv.count > 1 ? String(kv[1]) : ""
-                // An index (address.1, amount.2, …) means more than one recipient.
-                if rawKey.contains(".") { throw Problem.severalRecipients }
-                switch rawKey {
+                let (name, index) = try split(rawKey)
+                var p = payment(index)
+                switch name {
                 case "address":
-                    guard address.isEmpty else { throw Problem.severalRecipients }
-                    address = value
+                    // The address in "zcash:<address>?" counts as "address".
+                    guard p.address.isEmpty else { throw Problem.repeated }
+                    p.address = value
                 case "amount":
                     guard value.range(of: #"^\d+(\.\d{1,8})?$"#, options: .regularExpression) != nil,
                           let v = Decimal(string: value, locale: Locale(identifier: "en_US")), v > 0, v <= 21_000_000
                     else { throw Problem.badAmount }
-                    amount = value
+                    p.amount = value
                 case "memo":
-                    var b64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-                    while b64.count % 4 != 0 { b64.append("=") }
-                    guard let data = Data(base64Encoded: b64), data.count <= 512 else { throw Problem.badMemo }
-                    memo = String(decoding: data, as: UTF8.self).trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
-                case "label", "message":
-                    label = value.removingPercentEncoding ?? value
+                    guard let data = memoData(value) else { throw Problem.badMemo }
+                    p.memoBytes = data
+                    p.memo = memoText(data)
+                case "label":
+                    p.label = value.removingPercentEncoding ?? value
+                case "message":
+                    if p.label == nil { p.label = value.removingPercentEncoding ?? value }
                 default:
                     break // Other parameters may be ignored (ZIP 321).
                 }
+                payments[index] = p
             }
         }
-        guard !address.isEmpty else { throw Problem.noAddress }
-        return PaymentRequest(address: address, amount: amount, memo: memo?.isEmpty == true ? nil : memo, label: label)
+        let ordered = payments.keys.sorted().map { payments[$0]! }
+        guard !ordered.isEmpty else { throw Problem.noAddress }
+        if ordered.count == 1 {
+            guard !ordered[0].address.isEmpty else { throw Problem.noAddress }
+            var only = ordered[0]
+            if only.memo?.isEmpty == true { only.memo = nil }
+            return [only]
+        }
+        guard ordered.count <= BatchRequest.maxPayments else { throw Problem.tooMany(ordered.count) }
+        for (n, p) in ordered.enumerated() {
+            guard !p.address.isEmpty else { throw Problem.noAddressIn(n + 1) }
+            guard p.amount != nil else { throw Problem.missingAmount(n + 1) }
+        }
+        return ordered.map { var p = $0; if p.memo?.isEmpty == true { p.memo = nil }; return p }
+    }
+
+    /// "amount.12" → ("amount", 12); "amount" → ("amount", 0). ZIP 321: an
+    /// index is 1 to 9999 without leading zeros.
+    private static func split(_ key: String) throws -> (String, Int) {
+        guard let dot = key.firstIndex(of: ".") else { return (key, 0) }
+        let name = String(key[..<dot])
+        let digits = String(key[key.index(after: dot)...])
+        guard digits.range(of: #"^[1-9]\d{0,3}$"#, options: .regularExpression) != nil, let i = Int(digits)
+        else { throw Problem.badIndex }
+        return (name, i)
+    }
+
+    /// base64url, with or without padding; at most 512 bytes.
+    static func memoData(_ value: String) -> Data? {
+        var b64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64.append("=") }
+        guard let data = Data(base64Encoded: b64), data.count <= 512 else { return nil }
+        return data
+    }
+
+    /// The note as text; bytes that are not text are said so, never shown raw.
+    static func memoText(_ data: Data) -> String {
+        guard let s = String(data: data, encoding: .utf8) else { return "(a note that is not text)" }
+        return s.trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
+    }
+
+    /// base64url without padding, as ZIP 321 writes a memo.
+    static func memoValue(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// A request that pays several recipients in one transaction (ZIP 321,
+/// build 18): all of them, or none. Lock it rebuilds the request from what
+/// it read and checked, so what the receipt shows is exactly what the
+/// engine is asked to pay.
+struct BatchRequest: Equatable {
+    /// At most this many recipients in one payment (one transaction).
+    static let maxPayments = 50
+
+    let payments: [PaymentRequest]
+
+    init(_ payments: [PaymentRequest]) { self.payments = payments }
+
+    /// Nil for a request with one recipient (the normal Send form).
+    static func from(_ text: String) throws -> BatchRequest? {
+        let all = try PaymentRequest.parseAll(text)
+        return all.count > 1 ? BatchRequest(all) : nil
+    }
+
+    /// Every amount in zatoshi, in order.
+    var amounts: [Int64] { payments.map { AmountInput.zec($0.amount ?? "") ?? 0 } }
+    var total: Int64 { amounts.reduce(0, +) }
+
+    /// The request as Lock it sends it to the engine: the first payment
+    /// without a number, then .2, .3, …; labels are left out (they are
+    /// shown, not paid).
+    var uri: String {
+        var fields: [String] = []
+        for (n, p) in payments.enumerated() {
+            let suffix = n == 0 ? "" : ".\(n + 1)"
+            fields.append("address\(suffix)=\(p.address)")
+            if let amount = p.amount { fields.append("amount\(suffix)=\(amount)") }
+            if let bytes = p.memoBytes, !bytes.isEmpty { fields.append("memo\(suffix)=\(PaymentRequest.memoValue(bytes))") }
+        }
+        return "zcash:?" + fields.joined(separator: "&")
     }
 }
