@@ -19,6 +19,13 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   price request over Tor was refused inside Lock it; nothing was sent in the
   clear. Now it is switched on before the first price over Tor (only for
   these requests; chain reading and sending are unchanged).
+- **Go Max's node programs can be rebuilt by anyone (issue #10).** zakurad
+  and zainod are now built by `scripts/build-helpers.sh` from a fixed
+  commit and Rust version, with every local path replaced; two builds in two
+  folders give the same file, and that file is what Lock it pins and runs.
+  The two Zaino patches are in this repository (`GoMax/zaino-patches/`).
+  Same node versions as build 16; only how they are built changed. Arti
+  follows.
 - **A calmer Go Max page.** The switch and how it is doing first, then
   one line with peers and disk use, the private line, and the node version
   as a muted line (gold only in its last three days). The rest is one click

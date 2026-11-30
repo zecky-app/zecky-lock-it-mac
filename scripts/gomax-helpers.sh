@@ -5,11 +5,10 @@
 #
 #   scripts/gomax-helpers.sh
 #
-# Defaults are the builds with neutral paths (11 Nov 2026, see docs/GO_MAX.md):
-#   zakurad  ~/rockit-proto/release/bin/zakurad  Zakura v1.9.0 (78aecf4b), --features sprout
-#            (29 Nov 2026 built into ~/rockit-proto/release-1.9.0; pass ZAKURAD=)
-#   zainod   ~/rockit-proto/release/bin/zainod   Zaino feat/nu7 aaf8122 + the two Rock it patches
-# Override with ZAKURAD=/path ZAINOD=/path.
+# zakurad and zainod come from scripts/build-helpers.sh (reproducible, issue
+# #10, docs/REPRODUCIBLE_BUILDS.md); pass them in:
+#   ZAKURAD=~/zecky-build-A/out/zakurad ZAINOD=~/zecky-build-A/out/zainod scripts/gomax-helpers.sh
+# (The defaults below are the older builds in ~/rockit-proto.)
 #
 # For Genuine node (experimental, off until switched on):
 #   arti     ~/rockit-proto/arti/bin/arti        Arti 2.8.0 with onion services
@@ -21,8 +20,7 @@
 # table) is stripped here, and a program that still names this Mac's home
 # folder is refused: it would put the user name in a public app.
 #
-# Built on this Mac, not reproducible yet. Before a public release both are
-# built from pinned tags in a clean build, and those fingerprints are pinned.
+# zakurad and zainod reproduce since build 17; arti not yet.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

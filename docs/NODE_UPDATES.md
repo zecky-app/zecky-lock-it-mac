@@ -142,16 +142,18 @@ receiving worked.
 2. Read the new stop height from `end_of_support.rs`, write it at the top
    of this file, and set `GoMaxSupport.stopHeight` in `ZeckyLockIt/GoMax.swift`
    to it. Lock it's notice and its stop message follow that number.
-3. Build both programs with the home folder remapped. zakurad, with Sprout:
+3. Set the new commit and Rust version in `scripts/build-helpers.sh`, then
+   build each program twice, in two new folders, and compare:
 
    ```
-   RUSTFLAGS="--remap-path-prefix=$HOME=/build" CFLAGS="-ffile-prefix-map=$HOME=/build" CXXFLAGS="-ffile-prefix-map=$HOME=/build" cargo install --locked --git https://github.com/zakura-core/zakura --tag v1.9.0 zakura --bin zakurad --features sprout --root ~/rockit-proto/release-1.9.0
+   scripts/build-helpers.sh zakurad ~/zecky-build-A
+   scripts/build-helpers.sh zakurad ~/zecky-build-B
    ```
 
-   Then `scripts/check-sprout.sh ~/rockit-proto/release-1.9.0/bin/zakurad`.
-   `gomax-helpers.sh` runs `strip -S` on it before pinning: the pin is of
-   the stripped file. This build is not reproducible (a random build folder,
-   issue #10); the fixed-folder build replacing it is in
+   (the same for zainod). Both `sha256:` lines must be equal. Then pin:
+   `ZAKURAD=~/zecky-build-A/out/zakurad ZAINOD=~/zecky-build-A/out/zainod
+   scripts/gomax-helpers.sh`, which also runs `check-sprout.sh`. The pin is
+   of the file after `strip -S`. See
    [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
    Rock it: build its image with `FEATURES="default-release-binaries,sprout"`
    if it syncs with `checkpoint_sync = false`.

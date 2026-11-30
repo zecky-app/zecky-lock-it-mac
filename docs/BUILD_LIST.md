@@ -11,10 +11,10 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## December
 
-- **Reproducible helpers** with the NU 7.1 node update (issue #10): zakurad,
-  zainod and arti from fixed folders with full path remapping, `strip -S`
-  as a written step, the Zaino patches in this repository, arti's build
-  written down. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
+- **Reproducible helpers** (issue #10): zakurad and zainod done in build 17
+  (`scripts/build-helpers.sh`, Zaino patches in `GoMax/zaino-patches/`,
+  each built twice in two folders, same file). Left: arti's build written
+  down and reproduced; a second Mac. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
 - **Go Max page, calmer** (with the NU 7.1 update): the coming stop as one
   muted line, "Data use ›" and "Genuine node ›" as rows of their own, "How Go
   Max works" as a link to the chapter instead of a second copy.
@@ -65,6 +65,7 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
+| 17 (30 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` | rustc 1.96.0 (`ac68faa2`), `build-helpers.sh` | 2.8.0, rustc 1.100.0 (`0ef1bc38`), unchanged | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 | 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc 1.96.0 (`ac68faa2`) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 
 Read from the shipped files (rustc commit hashes in the binaries) and the

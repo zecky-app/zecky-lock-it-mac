@@ -12,7 +12,27 @@ fingerprint (`scripts/nested-code-pins.py`). So an answer proves the node ran
 the files Zecky pinned. Tying those files to their source needs anyone to be
 able to rebuild them to the same fingerprint.
 
-## What was measured (30 Nov 2026)
+## Done (30 Nov 2026, build 17)
+
+zakurad and zainod are built by `scripts/build-helpers.sh` and reproduce:
+on the owner's Mac each was built twice, in `~/zecky-build-A` and
+`~/zecky-build-B`, and both builds gave the same file. Those files are the
+pins in `GoMax/bin.sha256` and `ZeckyLockIt/GoMaxNode.swift`.
+
+| Program | Source | Rust | SHA-256 (after `strip -S`) |
+|---|---|---|---|
+| zakurad 1.9.0 | zakura-core/zakura `78aecf4bb194228c1c6c636383ce4ca105e4a090`, `--features sprout` | 1.100.1 (`20ddd017`) | `51201bfa5b1cc29c202d2fb7a3125df9d3fbefd0c079a8e2f4fa9d92cba7934a` |
+| zainod | zingolabs/zaino `aaf8122a703704e05147d984f08ff82c789860ad` + `GoMax/zaino-patches/` | 1.96.0 (`ac68faa2`) | `7f36b245a2c0bb1f61ea56298d23bb1d3c040b68b2ca50cdbbccbf6d54652509` |
+
+Built with Xcode 27.2 (27B52), Apple clang 21.0.0, macOS 27.2.1, cmake
+4.4.5. Rebuilding: `scripts/build-helpers.sh zakurad|zainod <empty folder>`
+needs the exact Rust version installed (`rustup toolchain install 1.100.1`,
+`1.96.0`). Not yet tried on a second Mac.
+
+Still open: arti (step 4), the YubiKey libraries on a second Mac (step 5).
+The table below is what was measured before this, kept as the record.
+
+## What was measured (30 Nov 2026, before the script)
 
 | Program | How the pinned file was built | Rebuilt to the pin? | What blocks it |
 |---|---|---|---|
