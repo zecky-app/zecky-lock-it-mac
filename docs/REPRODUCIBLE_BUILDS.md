@@ -17,7 +17,7 @@ able to rebuild them to the same fingerprint.
 | Program | How the pinned file was built | Rebuilt to the pin? | What blocks it |
 |---|---|---|---|
 | zakurad 1.9.0 | `cargo install --git … --tag v1.9.0 --features sprout` as in NODE_UPDATES.md, `$HOME` remapped to `/build`, rustc 1.100.1 (`20ddd017`), then `strip -S` (in `gomax-helpers.sh`) | No, but proven to be the same code | `cargo install` builds in a random `/var/folders/…/T/cargo-installXXXXXX` folder. After `strip -S`, 5 such paths remain (4 from rocksdb's `__FILE__`, 1 from zakura-rpc's generated code). Two rebuilds (A, B) differ from each other and from the pin; with the pin's folder name and `LC_UUID` put in, both give exactly the pin `6900c23d…`. |
-| zainod (feat/nu7 `aaf8122` + 2 patches) | a fixed checkout, `~/rockit-proto/src/zaino` (seen as `/build/rockit-proto/src/zaino`), rustc commit `ac68faa2` (probably 1.96.0, which Zaino's `rust-toolchain.toml` pins: needs check), then `strip -S` | Not tried yet | The patches are in the Rock it repository (`zaino/patches/`), not linked from Lock it; the exact build command is not written down. |
+| zainod (feat/nu7 `aaf8122` + 2 patches) | a fixed checkout, `~/rockit-proto/src/zaino` (seen as `/build/rockit-proto/src/zaino`), rustc 1.96.0 (commit `ac68faa2`, checked 30 Nov 2026 with `rustc +1.96.0 -vV`; the version Zaino's `rust-toolchain.toml` pins), then `strip -S` | Not tried yet | The patches are in the Rock it repository (`zaino/patches/`), not linked from Lock it; the exact build command is not written down. |
 | arti 2.8.0 | rustc 1.100.0 (`0ef1bc38`), `LZMA_API_STATIC=1`, then `strip -S` | Not tried yet | No build command, features or source written down. |
 | libfido2, libcbor, libcrypto | `scripts/build-fido.sh` (`ZERO_AR_DATE=1`, `SOURCE_DATE_EPOCH`, prefix maps, `--prefix=/zecky-fido`) | **Yes**, from another folder: all three `.a` and all 2,120 objects equal the pins; archive headers zeroed (date, uid, gid) | Nothing on this Mac. A second Mac (Xcode 27.2) got other hashes; cause unknown: cmake, perl, pkg-config or macOS version are candidates, not measured. |
 
@@ -65,7 +65,6 @@ fingerprint.
 - `git clone https://github.com/zingolabs/zaino`, checkout `aaf8122`,
   `git apply` both patches, build with the toolchain its
   `rust-toolchain.toml` pins (1.96.0), `cargo build --locked --release --bin zainod`.
-- First: check that rustc commit `ac68faa2` (in the pinned zainod) is 1.96.0.
 
 ### 4. arti 2.8.0
 

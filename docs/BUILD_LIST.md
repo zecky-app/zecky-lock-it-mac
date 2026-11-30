@@ -51,11 +51,23 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   service (CipherPay, BTCPay Server).
 - More signing devices that sign over QR codes.
 
+## Before saying something is fixed
+
+A standing routine, added after issues #9 and #10 (30 Nov 2026), which our
+own tests had not caught:
+
+1. Run every tool also in its bare form, without flags, as a newcomer would.
+2. Test from the other side: what does another signer, another Mac or
+   another wallet see? Simulate it in a test when it cannot be done for
+   real.
+3. Before calling a pin reproducible, rebuild it twice from the written
+   steps, in two different folders, and compare.
+
 ## Build tools per release
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
-| 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc commit `ac68faa2` (1.96.0: needs check) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
+| 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc 1.96.0 (`ac68faa2`) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 
 Read from the shipped files (rustc commit hashes in the binaries) and the
 owner's Mac on 30 Nov 2026; the pinned FIDO libraries were rebuilt
