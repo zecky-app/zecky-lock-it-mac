@@ -40,6 +40,14 @@ OpenSSL assembly objects record SDK 0.0.0 (no SDK written by the
 assembler). On a second Mac:
 `scripts/fido-objects.py > mine.txt`, then `--diff` against this Mac's list.
 
+One command checks everything on another Mac:
+`scripts/build-helpers.sh all <empty folder>` builds the three helpers and
+the YubiKey libraries, compares each with the pins (by file, and the helpers
+also by the fingerprint Lock it checks), compares the libraries object by
+object against `FIDO/objects.txt`, and writes `report.txt`. On the owner's
+Mac on 30 Nov 2026 (in `~/zecky-build-D`): all six SAME, 0 of 2,120 objects
+different.
+
 Still open: a second Mac, for the helpers and the YubiKey libraries.
 The table below is what was measured before this, kept as the record.
 

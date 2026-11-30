@@ -118,6 +118,9 @@ cp -R "$BUILD/$FIRST/prefix/include/." "$F/include/"
 # No folder of this Mac (it holds the user name) may end up in a library.
 if LC_ALL=C grep -aq "$HOME" "$F/lib"/*.a; then echo "build-fido: a library contains this Mac's home folder. Stopping."; exit 1; fi
 ( cd "$F/lib" && shasum -a 256 libfido2.a libcbor.a libcrypto.a ) > "$F/lib.sha256"
+# One line per object, so another Mac's build can be compared object by
+# object (scripts/fido-objects.py; build-helpers.sh all does it).
+/usr/bin/python3 -I "$ROOT/scripts/fido-objects.py" "$F/lib" > "$F/objects.txt"
 echo "build-fido: done. Fingerprints in FIDO/lib.sha256:"
 cat "$F/lib.sha256"
 du -h "$F/lib"/*.a

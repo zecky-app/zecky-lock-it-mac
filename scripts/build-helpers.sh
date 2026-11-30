@@ -2,6 +2,14 @@
 # Go Max: builds a helper reproducibly (issue #10, docs/REPRODUCIBLE_BUILDS.md).
 #
 #   scripts/build-helpers.sh zakurad|zainod|arti [WORK]
+#   scripts/build-helpers.sh all [WORK]
+#
+# "all" is the check for someone else's Mac: it builds the three helpers and
+# the YubiKey libraries (scripts/build-fido.sh), compares each with the pins
+# in this commit, and writes WORK/report.txt to paste into an issue. For the
+# libraries it also lists which objects differ (scripts/fido-objects.py,
+# against FIDO/objects.txt). Afterwards FIDO/lib holds this Mac's libraries
+# and FIDO/lib.sha256 the pins again, so Xcode refuses libraries that differ.
 #
 # WORK is any empty or new folder (default ~/zecky-build). Source, the Cargo
 # home and the build output all live inside it, and every one of those paths
@@ -17,6 +25,55 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROG="${1:-}"
 WORK="${2:-$HOME/zecky-build}"
+
+if [ "$PROG" = all ]; then
+  mkdir -p "$WORK"; WORK="$(cd "$WORK" && pwd -P)"
+  for p in zakurad zainod arti; do
+    [ -e "$WORK/$p-src" ] && { echo "build-helpers: $WORK/$p-src exists; use a new WORK folder." >&2; exit 1; }
+  done
+  for p in zakurad zainod arti; do "$ROOT/scripts/build-helpers.sh" "$p" "$WORK"; done
+  # The pins as they are now, before build-fido.sh writes this Mac's.
+  cp "$ROOT/FIDO/lib.sha256" "$WORK/fido-pins.sha256"
+  cp "$ROOT/FIDO/objects.txt" "$WORK/fido-objects-pinned.txt"
+  "$ROOT/scripts/build-fido.sh"
+  R="$WORK/report.txt"
+  {
+    echo "Zecky Lock it for Mac: rebuild check, $(date -u +%Y-%m-%dT%H:%MZ)"
+    echo "commit: $(git -C "$ROOT" rev-parse HEAD)$(git -C "$ROOT" diff --quiet HEAD -- . ':!FIDO/lib.sha256' ':!FIDO/objects.txt' ':!*.pbxproj' || echo ' (with local changes)')"
+    echo "macos: $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
+    echo "tools: $(cmake --version | head -1), perl $(perl -e 'print $^V'), pkg-config $(pkg-config --version)"
+    echo
+    echo "Go Max helpers (SHA-256 after strip -S; signer-independent fingerprint as Lock it checks it):"
+    for p in zakurad zainod arti; do
+      pins="$ROOT/GoMax/bin.sha256"; [ "$p" = arti ] && pins="$ROOT/GoMax/arti.sha256"
+      want="$(awk -v n="$p" '$2==n {print $1}' "$pins")"
+      got="$(shasum -a 256 "$WORK/out/$p" | awk '{print $1}')"
+      nested="$(/usr/bin/python3 -I "$ROOT/scripts/nested-code-pins.py" --check "$p" "$WORK/out/$p" >/dev/null 2>&1 && echo same || echo differs)"
+      [ "$got" = "$want" ] && v=SAME || v=DIFFERENT
+      echo "  $p  $v  built $got  pin $want  fingerprint: $nested"
+      echo "    $(grep '^rustc:' "$WORK/out/$p.versions" | sed 's/ binary:.*//')"
+    done
+    echo
+    echo "YubiKey libraries (FIDO/lib against FIDO/lib.sha256):"
+    while read -r want name; do
+      got="$(shasum -a 256 "$ROOT/FIDO/lib/$name" | awk '{print $1}')"
+      [ "$got" = "$want" ] && v=SAME || v=DIFFERENT
+      echo "  $name  $v  built $got  pin $want"
+    done < "$WORK/fido-pins.sha256"
+    /usr/bin/python3 -I "$ROOT/scripts/fido-objects.py" > "$WORK/fido-objects.txt"
+    echo "  objects (A = pinned, B = this Mac; first 60 lines):"
+    /usr/bin/python3 -I "$ROOT/scripts/fido-objects.py" --diff "$WORK/fido-objects-pinned.txt" "$WORK/fido-objects.txt" | head -60 | sed 's/^/    /' || true
+  } > "$R"
+  # build-fido.sh rewrote FIDO/lib.sha256 with this Mac's libraries; put the
+  # pins of this commit back, so a build only uses libraries that match them.
+  cp "$WORK/fido-pins.sha256" "$ROOT/FIDO/lib.sha256"
+  cp "$WORK/fido-objects-pinned.txt" "$ROOT/FIDO/objects.txt"
+  echo
+  cat "$R"
+  echo
+  echo "build-helpers: report in $R"
+  exit 0
+fi
 
 case "$PROG" in
   zakurad)
@@ -43,7 +100,7 @@ case "$PROG" in
     EXTRA_CXX=""
     export LZMA_API_STATIC=1                          # no Homebrew xz in the sandbox
     ;;
-  *) echo "usage: scripts/build-helpers.sh zakurad|zainod|arti [WORK]" >&2; exit 2 ;;
+  *) echo "usage: scripts/build-helpers.sh zakurad|zainod|arti|all [WORK]" >&2; exit 2 ;;
 esac
 
 mkdir -p "$WORK"
