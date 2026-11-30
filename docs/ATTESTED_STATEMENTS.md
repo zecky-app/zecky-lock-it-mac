@@ -387,8 +387,11 @@ Steps, on a Mac with the same Xcode as the build you check:
 1. Clone Zecky Lock it for Mac at the commit, and the engine next to it at
    the commit `scripts/check-engine.sh` pins, as `../ZeckyEngine/zecky-engine`
    (with its built libraries; docs/ENGINE.md).
-2. Put the node programs in GoMax/bin (`scripts/gomax-helpers.sh`); their
-   hashes must match `GoMax/bin.sha256`.
+2. Build the helpers and the YubiKey libraries from source:
+   `scripts/build-helpers.sh all <empty folder>` (build 17, issue #10); its
+   report must say SAME for all six. Then put the helpers in GoMax/bin:
+   `ZAKURAD=<folder>/out/zakurad ZAINOD=<folder>/out/zainod
+   ARTI=<folder>/out/arti scripts/gomax-helpers.sh`.
 3. `TEAM=<your team> scripts/reproducible-archive.sh`. It builds from fixed
    folders under /tmp/zecky-build, because Swift's `#file` and C's `__FILE__`
    put each source file's full path into the program: built in place, build
