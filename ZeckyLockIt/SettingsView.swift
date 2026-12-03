@@ -315,7 +315,7 @@ struct SettingsView: View {
     private var keysOverview: some View {
         let _ = model.timeLockChanged
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Up to four keys: you choose. Each one has to be passed before the lock opens.")
+            Text("Up to four keys: you choose. Keys 1 to 3 are passed before the lock opens; the security key, 4, is touched before each payment you send.")
                 .font(Theme.text(13)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
@@ -467,6 +467,13 @@ struct SettingsView: View {
                 }
                 SecondaryButton(title: keys.isEmpty ? "Add a security key" : "Add a backup key") { addKey(first: keys.isEmpty) }
                     .frame(width: 190).disabled(keyBusy)
+            }
+            if !keys.isEmpty {
+                // macOS asks twice and does not say which key (3 Dec 2026:
+                // the new key at the first prompt gave "No Credentials Found").
+                Text("Adding a backup key: first touch a key you already added, then plug in the new key and touch it.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !keys.isEmpty {
                 Divider().overlay(Theme.line)
@@ -1024,7 +1031,7 @@ struct SettingsView: View {
         case nil: break
         }
         switch page {
-        case .keys?: return "One, two or three keys: you choose."
+        case .keys?: return keyPage == .securityKey ? "A key you carry, touched before each payment." : "Up to four keys: you choose."
         case .timeLock?: return "A wait of days before the lock opens."
         case .phrase?: return "Your 24 words, sealed on this Mac."
         case .security?: return "The keys, the time lock, your words."
