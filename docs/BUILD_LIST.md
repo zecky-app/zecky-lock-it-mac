@@ -3,12 +3,6 @@
 Updated 30 Nov 2026, with build 17. Built and tested items leave the list;
 what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
-## Next (early December)
-
-- **OpenSSL 3.5.10** (security release, due 1 Dec): rebuild libfido2,
-  libcbor and OpenSSL with `scripts/build-fido.sh`, pin the new
-  `FIDO/lib.sha256`, ship in the next build.
-
 ## December
 
 - **Reproducible helpers** (issue #10): zakurad, zainod and arti done in
@@ -71,6 +65,7 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
+| 18 (Dec 2026) | as 17 | as 17 | as 17 | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11, OpenSSL 3.5.10 |
 | 17 (30 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` | rustc 1.96.0 (`ac68faa2`), `build-helpers.sh` | 2.8.0, rustc 1.100.0 (`0ef1bc38`), `build-helpers.sh` | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 | 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc 1.96.0 (`ac68faa2`) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 

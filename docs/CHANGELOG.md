@@ -16,6 +16,13 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 - **Activity:** such a payment is one line ("Sent to 3 recipients") that
   opens to every recipient with amount and note; the CSV export has a row
   for each, with the fee on the first.
+- **OpenSSL 3.5.10** (security release of 1 Dec 2026, 13 fixes, all rated
+  Low) in the YubiKey libraries. Lock it only uses OpenSSL's libcrypto for
+  the 25th word on a YubiKey, not its TLS, QUIC, CMS or SIV parts, where the
+  fixes are. Rebuilt twice on the owner's Mac to the same libcrypto
+  (`build-helpers.sh all`: all six SAME, 0 of 2,120 objects different);
+  libfido2 and libcbor are unchanged. Tested with a YubiKey: PIN check and
+  reading the 25th word.
 - **Settings › Business** is a calm list: Pay several recipients, Watch a
   wallet, Viewing key, Bookkeeping, each on its own page.
 

@@ -5,7 +5,7 @@
 # sources:
 #   libfido2 1.17.0  (Yubico, BSD-2)       git tag, commit pinned below
 #   libcbor  0.14.1  (MIT)                 git tag, commit pinned below
-#   OpenSSL  3.5.9   (Apache-2.0, LTS)     release tarball, SHA-256 pinned below
+#   OpenSSL  3.5.10  (Apache-2.0, LTS)     release tarball, SHA-256 pinned below
 # zlib is macOS's own (the SDK's libz), nothing is downloaded for it.
 #
 # Output (not in git): FIDO/lib/*.a and FIDO/include/. Their SHA-256 go into
@@ -18,8 +18,8 @@ LIBFIDO2_TAG=1.17.0
 LIBFIDO2_COMMIT=b974e7cf2ee7392134cc12c08b76a068cf250dd8
 LIBCBOR_TAG=v0.14.1          # security fix release of 14 Nov 2026 (GHSA-frh9-3gqx-pqg2, GHSA-pj89-8hch-p7vp)
 LIBCBOR_COMMIT=4218162778124ab87b108bac3456aecd6d9d1938
-OPENSSL_VERSION=3.5.9
-OPENSSL_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+OPENSSL_VERSION=3.5.10       # security release of 1 Dec 2026 (13 fixes, all Low)
+OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 MACOS_MIN=13.0
 ARCHS="arm64 x86_64"
 
