@@ -2,7 +2,7 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
-## Build 18 (in progress)
+## Build 18 (0.2.0, 3 Dec 2026)
 
 - **Pay several recipients in one transaction.** Up to 50, all of them or
   none: Send › Several recipients, or Settings › Business › Pay several
