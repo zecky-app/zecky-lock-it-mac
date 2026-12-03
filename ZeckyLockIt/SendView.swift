@@ -462,7 +462,8 @@ struct SendComposer: View {
         }
     }
 
-    private func receiptRow(_ label: String, _ value: String, mono: Bool = false, strong: Bool = false, accent: Bool = false) -> some View {
+    private func receiptRow(_ label: String, _ value: String, mono: Bool = false, strong: Bool = false, accent: Bool = false,
+                            compact: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label).font(Theme.text(13)).foregroundStyle(Theme.muted)
             DottedLeader()
@@ -471,7 +472,7 @@ struct SendComposer: View {
                 .foregroundStyle(accent ? Theme.gold : Theme.text)
                 .textSelection(.enabled)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, compact ? 3 : 6)
     }
 
     // MARK: Several recipients (build 18)
@@ -736,10 +737,15 @@ struct SendComposer: View {
     /// Every payment: its number, who (a saved name, or the address
     /// shortened), whether it carries a note, and the amount.
     @ViewBuilder private func batchRows(_ batch: BatchRequest) -> some View {
-        if batch.payments.count <= 5 {
+        // About 31 points a row, 12 more with a note: a short list shows in
+        // full, a longer one scrolls in a fixed space, so the receipt's sums
+        // and its buttons always stay on screen (3 Dec 2026: with 10 rows
+        // the Send button fell below the window).
+        let height = batch.payments.reduce(CGFloat(0)) { $0 + 31 + ($1.memo == nil ? 0 : 12) }
+        if height <= 150 {
             batchList(batch)
         } else {
-            ScrollView { batchList(batch) }.frame(height: 190)
+            ScrollView { batchList(batch) }.frame(height: 150)
         }
     }
 
@@ -774,20 +780,19 @@ struct SendComposer: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(spacing: 0) {
                 if let from = fromWallet {
-                    receiptRow("From", from.name, strong: true, accent: true)
-                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
+                    receiptRow("From", from.name, strong: true, accent: true, compact: true)
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 5)
                 }
                 batchRows(batch)
-                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
-                receiptRow("Payments", "\(batch.payments.count), in one transaction")
-                receiptRow("They receive in total", exactMoney(plan.amount))
-                receiptRow("Network fee", Amount.exact(plan.fee, unit))
-                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
-                receiptRow("Total sent", exactMoney(total), strong: true)
-                receiptRow("Stays locked", exactMoney(left), accent: true)
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 5)
+                receiptRow("They receive in total", exactMoney(plan.amount), compact: true)
+                receiptRow("Network fee", Amount.exact(plan.fee, unit), compact: true)
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 5)
+                receiptRow("Total sent", exactMoney(total), strong: true, compact: true)
+                receiptRow("Stays locked", exactMoney(left), accent: true, compact: true)
             }
-            .card(padding: 18)
-            note("All of them, or none: one transaction pays every row above.", Theme.muted)
+            .card(padding: 14)
+            note("\(batch.payments.count) payments in one transaction: all of them, or none.", Theme.muted)
             if let reviewNote { note(reviewNote, Theme.muted) }
             Spacer(minLength: 0)
             HStack {
