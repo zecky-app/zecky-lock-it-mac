@@ -1,6 +1,6 @@
 # Build list: what is still open
 
-Updated 30 Nov 2026, with build 17. Built and tested items leave the list;
+Updated 3 Dec 2026, with build 18. Built and tested items leave the list;
 what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## December
@@ -9,19 +9,14 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   build 17 (`scripts/build-helpers.sh`, Zaino patches in
   `GoMax/zaino-patches/`, each built at least twice in different folders,
   same file). Left: a second Mac. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
-- **Go Max page, calmer** (with the NU 7.1 update): the coming stop as one
-  muted line, "Data use ›" and "Genuine node ›" as rows of their own, "How Go
-  Max works" as a link to the chapter instead of a second copy.
-- **Engine: a Tor circuit per price source**, so two price sources in one
-  round never share an exit ([PRICE.md](PRICE.md)).
 - **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
   (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
   update if the upgrade needs one. Waiting for Zakura's release with the
   activation heights. See [NODE_UPDATES.md](NODE_UPDATES.md).
-- **The spare YubiKey** (owner's second key on order): copy the 25th word to
-  the spare, restore with the spare. Then How Zecky works says "tested with
-  two keys", and only then the announcement, the open spec repo for other
-  wallets and the forum post ([passphrase.md](passphrase.md)).
+- **The 25th word on a YubiKey: announcement**, now that it is tested with
+  two keys (owner, Dec 2026: copied to a spare, restored with only the
+  spare): the open spec repo for other wallets and the forum post
+  ([passphrase.md](passphrase.md)). Calm, no "first".
 - **Windows: the 25th word and the YubiKey.** The typed 25th word as on Mac.
   For the copy on the key, first research a route: libfido2's Windows Hello
   path has no largeBlob. Same open format v1 as Mac.

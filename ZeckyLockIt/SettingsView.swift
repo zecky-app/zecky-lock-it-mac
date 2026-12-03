@@ -1407,7 +1407,7 @@ struct HowItWorks: View {
             "On the key, the copy sits in the key's own storage and opens only with the key's PIN and a touch. The key holds no name, no address and no 24 words. To restore: the 24 words, then \u{201C}Yes, on my YubiKey\u{201D}, the PIN and a touch.",
             "A key's PIN: after 3 wrong tries in a row, plug the key in again; after 8, the PIN is blocked and only a reset helps, which wipes the key's logins, including the copy. Nobody can show a forgotten PIN.",
             "Settings › Security › YubiKey sets a first PIN, checks what a key holds, copies a 25th word to a spare key and removes it from a key. Lost a key? Someone would need that key, its PIN and your 24 words; the safest step is a new wallet and moving your Zcash there.",
-            "The format on the key is open and written down, so other wallets can read it too. Tested so far with one YubiKey 5 on this Mac.",
+            "The format on the key is open and written down, so other wallets can read it too. Tested with two YubiKey 5 keys on this Mac: copied to a spare key, and restored with only the spare.",
         ]),
         Chapter(title: "Keys to the lock", icon: "key.fill", summary: "Up to four checks before Zcash leaves. You choose.", essentials: [
             "1 Opening Zecky, 2 Opening the lock (with an optional six-digit Zecky code), 3 Really open the lock?, 4 Security key.",

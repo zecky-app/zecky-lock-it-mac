@@ -33,11 +33,13 @@ The four agreed within about 0.15%. None needs an account or a key
   headers. Nothing about a wallet is ever part of a price request.
 - Apart from wallet traffic: price requests use the engine's separate Tor
   client for HTTP, never a payment's or the wallet sync's circuits.
-  Not yet: a circuit of its own per source. The engine makes one Tor client
-  for all HTTP requests, so two sources in a round may see the same exit;
-  they learn only that someone over Tor asked the ZEC price. A circuit per
-  source needs an engine change (later; no step back from before, when the
-  one source used the same client).
+  Every request has a Tor circuit of its own: the engine makes an isolated
+  client per HTTP request (`httpTor.isolatedClient()` in
+  `SDKSynchronizer.httpRequestOverTor`, read 3 Dec 2026), so two sources in
+  one round never share a circuit. By chance the exit relay can still be
+  the same; then it learns only that someone over Tor asked the ZEC price.
+  (Written as "not yet" before 3 Dec: that was wrong, the engine already
+  did this.)
 - Rounds about every 15 minutes, with a random spread of a few minutes, so
   requests form no recognisable pattern.
 
