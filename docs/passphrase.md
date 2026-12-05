@@ -298,8 +298,11 @@ On a TEST wallet on the key ring, no real Zcash:
 | Remove from the key | removed; a second check found no 25th word |
 | Remove the wallet, restore with 24 words + the 6 paper words typed | same transparent address: same wallet |
 
-Not tested yet: a second key (copy to a spare, restore with the spare),
-another key brand, the release build (needs the USB entitlement), Windows.
+Tested since (owner, 1 Dec 2026, YubiKey 5): a second key. The 25th word
+was copied to a spare key, and the wallet was restored with only the spare.
+
+Not tested yet: another key brand, the release build (needs the USB
+entitlement), Windows.
 The shielded address differs after every restore by design (a fresh
 diversified address); the transparent address is the fixed check.
 

@@ -295,7 +295,7 @@ struct GoMaxPage: View {
             }
         } else if case .soon(let date) = node.support, node.enabled || node.hasData {
             // Muted: nothing to do. Gold only in the last three days.
-            Text("This node version runs to about \(GoMaxSupport.dateText(date)) (block \(GoMaxSupport.stopHeightText)). The next one comes with a Lock it update first: nothing to do now.")
+            Text("Node update follows. Zakura's next version is expected before \(GoMaxSupport.dateText(date)); Lock it will update your node when it's out.")
                 .font(Theme.text(12)).foregroundStyle(date.timeIntervalSinceNow < 3 * 86400 ? Theme.gold : Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

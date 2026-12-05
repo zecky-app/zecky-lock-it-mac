@@ -40,6 +40,12 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## After 1.0
 
+- **Coinholder voting** (parked 3 Dec 2026; no vote open, the NU 7.1 poll
+  closed 1 Dec): before the next vote, 1) check how voting works (balance
+  proof only, or signing with the spending key), 2) bring the official
+  voting code back into the engine with its own review, 3) new engine
+  release and fingerprints, 4) a screen of its own, never mixed with
+  sending.
 - Payment requests with a memo and a payment link; Lock it behind a payment
   service (CipherPay, BTCPay Server).
 - More signing devices that sign over QR codes.

@@ -2,7 +2,7 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
-## Build 18 (0.2.0, 3 Dec 2026)
+## Build 18 (0.2.0, 5 Dec 2026)
 
 - **Pay several recipients in one transaction.** Up to 50, all of them or
   none: Send › Several recipients, or Settings › Business › Pay several
@@ -12,7 +12,9 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   the receipt shows each one, exact to the zat, before anything is sent.
   A ZIP-321 request for several recipients (address.2, amount.2, …), which
   build 17 refused, now opens the same screen and is paid in full or not at
-  all. Tested on Mainnet: 3 recipients, one transaction, notes intact.
+  all. Tested on Mainnet: 3 recipients, and 10 recipients to another
+  Zecky wallet, each in one transaction with every note intact; a long
+  receipt scrolls in a fixed space so its buttons stay on screen.
 - **Activity:** such a payment is one line ("Sent to 3 recipients") that
   opens to every recipient with amount and note; the CSV export has a row
   for each, with the fee on the first.
@@ -23,6 +25,15 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   (`build-helpers.sh all`: all six SAME, 0 of 2,120 objects different);
   libfido2 and libcbor are unchanged. Tested with a YubiKey: PIN check and
   reading the 25th word.
+- **Keys to the lock:** the texts now say that the security key is asked
+  before each payment (not when the lock opens), and how to add a backup
+  key: first a key you already added, then the new one. The 25th word on a
+  YubiKey is now tested with two keys: copied to a spare, restored with
+  only the spare.
+- **Go Max:** the line about the node's coming stop now says what happens:
+  "Node update follows. Zakura's next version is expected before Dec 10;
+  Lock it will update your node when it's out." Zakura 1.9.0 stops at
+  block 3,660,343 (about 10 Dec); the update ships the day it is out.
 - **Settings › Business** is a calm list: Pay several recipients, Watch a
   wallet, Viewing key, Bookkeeping, each on its own page.
 
