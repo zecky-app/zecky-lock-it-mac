@@ -56,7 +56,7 @@ struct GoMaxPage: View {
                             Text(GoMaxWords.olderBlocks(from: from, server: Server.host))
                                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
-                        } else if node.enabled, node.phase == .ready, !node.readsFromNode {
+                        } else if node.enabled, node.phase == .ready, !node.readsFromNode, !node.onPublicUntilUpdate {
                             Text("Lock it still reads the chain from \(Server.host). It moves to this node by itself once the node has stayed at the newest block for half a minute.")
                                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -276,7 +276,7 @@ struct GoMaxPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             if node.readsFromNode {
                 Text(node.expiredChoice == "wait"
-                     ? "Waiting for the update. Until then Lock it does not see new blocks, so no new payments."
+                     ? "Go Max pauses until the update. Your wallet stays viewable; Lock it sees no new blocks until then, so no new payments."
                      : "Until then, choose: read the chain from a public server (\(node.fallbackServer)), which sees this Mac's internet address, or wait for the update. Nothing is switched without you.")
                     .font(Theme.text(12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +289,7 @@ struct GoMaxPage: View {
                     }
                 }
             } else {
-                Text("Until the update, Lock it reads the chain from \(Server.host).")
+                Text("Using a public server until your node update (\(Server.host)). It sees this Mac's internet address; your payments still leave over Tor.")
                     .font(Theme.text(12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -298,6 +298,34 @@ struct GoMaxPage: View {
             Text("Node update follows. Zakura's next version is expected before \(GoMaxSupport.dateText(date)); Lock it will update your node when it's out.")
                 .font(Theme.text(12)).foregroundStyle(date.timeIntervalSinceNow < 3 * 86400 ? Theme.gold : Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+            if node.enabled, GoMaxSupport.asks(blocksLeft: node.blocksLeft) { breakQuestion(date) }
+        }
+    }
+
+    /// Two days before the stop, asked once and remembered; it can be
+    /// changed here until then. Nothing is switched without an answer.
+    @ViewBuilder private func breakQuestion(_ date: Date) -> some View {
+        let server = node.fallbackServer
+        if node.onPublicUntilUpdate {
+            Text("Using a public server until your node update (\(Server.host)). It sees this Mac's internet address; your payments still leave over Tor.")
+                .font(Theme.text(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        } else if node.breakChoice == nil {
+            Text("Your node takes a short break around \(GoMaxSupport.dateText(date)) until its update arrives. Lock it can read from a public server in the meantime (\(server)); it sees this Mac's internet address. Your payments still leave over Tor.")
+                .font(Theme.text(12)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                SecondaryButton(title: "Allow") { node.answerBreak(allow: true) }.frame(width: 140)
+                SecondaryButton(title: "Not now") { node.answerBreak(allow: false) }.frame(width: 140)
+            }
+        } else {
+            HStack(spacing: 10) {
+                Text(node.breakChoice == "server"
+                     ? "About an hour before the break, Lock it reads from \(server) until your node update."
+                     : "At the break, Go Max pauses until the update. The wallet stays viewable.")
+                    .font(Theme.text(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(node.breakChoice == "server" ? "Not now" : "Allow") { node.answerBreak(allow: node.breakChoice != "server") }
+                    .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
+            }
         }
     }
 

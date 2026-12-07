@@ -908,6 +908,28 @@ final class ZeckyLockItTests: XCTestCase {
                        .soon(now.addingTimeInterval(86_400)))
         XCTAssertEqual(GoMaxSupport.state(reported: stop, seenAt: nil, now: now), .soon(now))
         XCTAssertEqual(GoMaxSupport.state(reported: stop + 1, seenAt: nil, now: now), .ended)
+
+        // Build 19: asked two days before (6,912 blocks), moved about an hour
+        // before (144 blocks), judged with the clock when the height is old.
+        XCTAssertEqual(GoMaxSupport.askBlocks, 6_912)
+        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.askBlocks, 3_653_431)
+        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.switchBlocks, 3_660_199)
+        XCTAssertNil(GoMaxSupport.blocksLeft(reported: 0, seenAt: nil, now: now, stopHeight: stop))
+        XCTAssertEqual(GoMaxSupport.blocksLeft(reported: stop - 7_000, seenAt: nil, now: now, stopHeight: stop), 7_000)
+        XCTAssertFalse(GoMaxSupport.asks(blocksLeft: 6_913))
+        XCTAssertTrue(GoMaxSupport.asks(blocksLeft: 6_912))
+        XCTAssertFalse(GoMaxSupport.asks(blocksLeft: nil))
+        XCTAssertFalse(GoMaxSupport.switchesAway(blocksLeft: 145))
+        XCTAssertTrue(GoMaxSupport.switchesAway(blocksLeft: 144))
+        XCTAssertTrue(GoMaxSupport.switchesAway(blocksLeft: -5), "past the stop as well")
+        // The Mac slept: an hour of clock (144 blocks) counts as blocks.
+        let slept = now.addingTimeInterval(-3_600)
+        XCTAssertEqual(GoMaxSupport.blocksLeft(reported: stop - 200, seenAt: slept, now: now, stopHeight: stop), 56)
+        // An answer counts only for the node version it was given for.
+        XCTAssertEqual(GoMaxSupport.answer(stored: GoMaxSupport.storing("server", stopHeight: stop), stopHeight: stop), "server")
+        XCTAssertNil(GoMaxSupport.answer(stored: GoMaxSupport.storing("server", stopHeight: stop), stopHeight: stop + 50_000))
+        XCTAssertNil(GoMaxSupport.answer(stored: nil, stopHeight: stop))
+        XCTAssertNil(GoMaxSupport.answer(stored: "server", stopHeight: stop))
         // An old height and the clock: near after the time that passed,
         // ended only a day of blocks past the stop.
         let twoDaysAgo = now.addingTimeInterval(-2 * 86_400)

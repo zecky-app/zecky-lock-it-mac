@@ -5,6 +5,19 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## December
 
+- **NU8 phase 1** (ecosystem post, 6 Dec 2026: "ship the branch ID ASAP"):
+  `BranchId::Nu8` (0x42E13092) with no activation height, and the height
+  learned at send time from the own node plus a 2-of-3 quorum of public
+  servers over Tor (allowlisted, forward-only, stateless). Findings so far:
+  Nu8 is on librustzcash main (#3427, 3 Dec), not in a release (needs
+  zcash_protocol 0.12 and matching crates, #3210). Zaino (our aaf8122 and
+  dev) fills GetLightdInfo's upgradeName/upgradeHeight with the newest
+  *active* upgrade, not the next pending one, so Zaino servers would not
+  announce NU8 before it activates; the own node's getblockchaininfo lists
+  pending upgrades. lightwalletd (zcash/lightwalletd main, common.go) does
+  serve the next pending upgrade. Needs check: which public servers run
+  which, and whether Zaino changes this. Engine, Mac, iPhone, Android and Windows.
+
 - **Reproducible helpers** (issue #10): zakurad, zainod and arti done in
   build 17 (`scripts/build-helpers.sh`, Zaino patches in
   `GoMax/zaino-patches/`, each built at least twice in different folders,

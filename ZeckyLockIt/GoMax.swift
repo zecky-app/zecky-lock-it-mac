@@ -190,6 +190,31 @@ enum GoMaxSupport {
     /// taken as reached once the clock is a day of blocks past it: blocks do
     /// not come exactly every 25 seconds.
     static let graceBlocks = 3_456
+    /// Two days of blocks before the stop, Lock it asks once whether it may
+    /// read from a public server until the node update (build 19).
+    static let askBlocks = 2 * 3_456
+    /// About an hour of blocks before the stop, as allowed, it reads from
+    /// there: the wallet never waits on a node that has halted.
+    static let switchBlocks = 144
+
+    /// Blocks left before the stop, judged as `state` judges it (the newest
+    /// height, moved on by the clock); nil without a height.
+    static func blocksLeft(reported: Int, seenAt: Date?, now: Date, stopHeight: Int = stopHeight) -> Int? {
+        guard reported > 0 else { return nil }
+        let elapsed = seenAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
+        return stopHeight - (reported + Int(elapsed / blockSeconds))
+    }
+    static func asks(blocksLeft: Int?) -> Bool { blocksLeft.map { $0 <= askBlocks } ?? false }
+    static func switchesAway(blocksLeft: Int?) -> Bool { blocksLeft.map { $0 <= switchBlocks } ?? false }
+
+    /// The owner's answer ("server" or "wait"), kept together with the stop
+    /// height it was given for: the next node version asks again.
+    static func answer(stored: String?, stopHeight: Int = stopHeight) -> String? {
+        guard let stored, let at = stored.lastIndex(of: "@"),
+              Int(stored[stored.index(after: at)...]) == stopHeight else { return nil }
+        return String(stored[..<at])
+    }
+    static func storing(_ answer: String, stopHeight: Int = stopHeight) -> String { "\(answer)@\(stopHeight)" }
 
     enum State: Equatable {
         case fine

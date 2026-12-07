@@ -223,6 +223,29 @@ final class GoMaxNode: ObservableObject {
     /// made yet: the home screen opens the Go Max page once.
     @Published private(set) var needsChoice = false
 
+    /// Two days before the stop, with no answer yet: the home screen opens
+    /// the Go Max page once, to ask.
+    @Published private(set) var needsBreakChoice = false
+    private static let breakChoiceKey = "goMax.breakChoice"
+
+    /// The answer to that question for this node version: "server" (allow
+    /// a public server until the update) or "wait". nil before.
+    var breakChoice: String? { GoMaxSupport.answer(stored: UserDefaults.standard.string(forKey: Self.breakChoiceKey)) }
+
+    func answerBreak(allow: Bool) {
+        UserDefaults.standard.set(GoMaxSupport.storing(allow ? "server" : "wait"), forKey: Self.breakChoiceKey)
+        needsBreakChoice = false
+        objectWillChange.send()
+    }
+
+    /// Reading from the public server until the node update, as allowed:
+    /// just before the stop, or after it.
+    var onPublicUntilUpdate: Bool {
+        guard enabled, !onNode else { return false }
+        if phase == .expired { return expiredChoice == "server" }
+        return breakChoice == "server" && GoMaxSupport.switchesAway(blocksLeft: blocksLeft)
+    }
+
     /// What the owner chose at the stop: "server" or "wait". nil before.
     private(set) var expiredChoice: String? {
         get { UserDefaults.standard.string(forKey: Self.expiredChoiceKey) }
@@ -258,14 +281,25 @@ final class GoMaxNode: ObservableObject {
     /// Whether this node version still follows the chain, is near its last
     /// block, or past it.
     var support: GoMaxSupport.State {
-        let now = Date()
+        let r = reported
+        return GoMaxSupport.state(reported: r.height, seenAt: r.seenAt, now: Date())
+    }
+
+    /// Blocks left before this node version's stop; nil without a height.
+    var blocksLeft: Int? {
+        let r = reported
+        return GoMaxSupport.blocksLeft(reported: r.height, seenAt: r.seenAt, now: Date())
+    }
+
+    /// The newest height and when it was seen (nil: just now), for the stop.
+    private var reported: (height: Int, seenAt: Date?) {
         let live = liveHeight
-        if live > 0 { return GoMaxSupport.state(reported: live, seenAt: nil, now: now) }
+        if live > 0 { return (live, nil) }
         let seen = UserDefaults.standard.double(forKey: Self.lastHeightTimeKey)
         let seenAt = seen > 0 ? Date(timeIntervalSince1970: seen) : nil
         let remembered = GoMaxSupport.trustedRemembered(height: UserDefaults.standard.integer(forKey: Self.lastHeightKey),
-                                                        seenAt: seenAt, now: now)
-        return GoMaxSupport.state(reported: remembered, seenAt: seenAt, now: now)
+                                                        seenAt: seenAt, now: Date())
+        return (remembered, seenAt)
     }
 
     /// Whether Lock it reads the chain from the node on this Mac right now.
@@ -285,6 +319,8 @@ final class GoMaxNode: ObservableObject {
         quietMinutes = nil
         problem = nil
         phase = .expired
+        // The answer given two days before counts here too.
+        if expiredChoice == nil, let early = breakChoice { expiredChoice = early }
         if expiredChoice == "server" { await restoreServer() }
         needsChoice = onNode && expiredChoice == nil
     }
@@ -904,6 +940,17 @@ final class GoMaxNode: ObservableObject {
                 return
             }
             try? startZaino(p)
+            return
+        }
+
+        // Two days before this node version's stop: ask once (the home
+        // screen opens the Go Max page). About an hour before it, as
+        // allowed, read from the public server until the update; the node
+        // is not used again until a new version runs. Never by itself.
+        let left = blocksLeft
+        if breakChoice == nil, wasEverReady, GoMaxSupport.asks(blocksLeft: left) { needsBreakChoice = true }
+        if breakChoice == "server", GoMaxSupport.switchesAway(blocksLeft: left) {
+            if onNode { await restoreServer() }
             return
         }
 

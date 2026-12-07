@@ -2,6 +2,24 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 19 (in progress, bug fix)
+
+- **Go Max before the node's stop.** Zakura 1.9.0 stops at block 3,660,343
+  (about 10 Dec). Two days before (from block 3,653,431) Lock it asks once:
+  may it read from a public server until the node update (that server sees
+  this Mac's internet address; payments still leave over Tor), or should Go
+  Max pause? If allowed, it moves about an hour before the stop (from block
+  3,660,199), also right after the Mac wakes past that point; the status
+  line says "Using a public server until your node update". Once the
+  updated node runs and has caught up, Lock it goes back to it by itself.
+  Not allowed: Go Max pauses at the stop and the wallet stays viewable.
+  Never switched without an answer. Tested 7 Dec on one Mac with a test
+  stop height: the question opened 6,900 blocks before it; with Allow,
+  Lock it switched 140 blocks before it and stayed there; the answer was
+  remembered on the next start; without the test height it went back to
+  the node. Going back after a real node update: needs check on the day
+  Zakura's next version is out.
+
 ## Build 18 (0.2.0, 5 Dec 2026)
 
 - **Pay several recipients in one transaction.** Up to 50, all of them or

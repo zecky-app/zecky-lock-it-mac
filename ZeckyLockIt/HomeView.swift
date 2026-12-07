@@ -272,7 +272,8 @@ struct HomeView: View {
                             .help(failedDetail)
                         } else {
                             Button { model.sheet = .sync } label: {
-                                Text(statusText).font(Theme.text(12)).foregroundStyle(nodeQuiet ? Theme.gold : Theme.muted).contentShape(Rectangle())
+                                Text(goMax.onPublicUntilUpdate ? "Using a public server until your node update" : statusText)
+                                    .font(Theme.text(12)).foregroundStyle(nodeQuiet ? Theme.gold : Theme.muted).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .help("Sync details")
@@ -336,8 +337,9 @@ struct HomeView: View {
         .onReceive(clock) { now = $0 }
         // The node version's last block is reached and nothing is chosen
         // yet: the Go Max page opens once, with the choice.
-        .onAppear { if goMax.needsChoice && model.sheet == nil { model.openGoMax() } }
+        .onAppear { if (goMax.needsChoice || goMax.needsBreakChoice) && model.sheet == nil { model.openGoMax() } }
         .onChange(of: goMax.needsChoice) { needs in if needs && model.sheet == nil { model.openGoMax() } }
+        .onChange(of: goMax.needsBreakChoice) { needs in if needs && model.sheet == nil { model.openGoMax() } }
         .onChange(of: engine.outsideTheLock) { _ in checkOutside() }
         .onChange(of: engine.status) { _ in checkOutside() }
         .alert("Zcash arrived on your transparent address", isPresented: $outsideNotice) {
