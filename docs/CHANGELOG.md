@@ -2,7 +2,7 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
-## Build 19 (in progress, bug fix)
+## Build 19 (0.2.0, 7 Dec 2026, bug fix)
 
 - **Go Max before the node's stop.** Zakura 1.9.0 stops at block 3,660,343
   (about 10 Dec). Two days before (from block 3,653,431) Lock it asks once:
