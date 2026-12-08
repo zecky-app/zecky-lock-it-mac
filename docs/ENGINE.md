@@ -53,7 +53,14 @@ Since 24 Nov 2026 a third Swift-only commit, `1aba422`, makes
 `SDKSynchronizer.importAccount` take the server's exact tree state for a
 birthday past the newest built-in checkpoint (3,550,000), so pairing a
 signing device scans about 1,000 blocks instead of 50,000.
-`scripts/check-engine.sh` pins `1aba422` here. Before building this
+Since 8 Dec 2026 a fourth Swift-only commit, `cf72705`, adds the NU8
+safety net: when the server reports NU8 (0x42E13092) while the engine is at
+its newest known upgrade (NU7), syncing goes on instead of stopping, and
+`ZeckyNextUpgrade.shared.seen` tells the app to pause sending; any other
+branch mismatch still stops. It also passes GetLightdInfo's `upgradeName`
+and `upgradeHeight` on and adds `SDKSynchronizer.serverInfoOverTor(from:)`
+for NU8 phase 1 (behind a switch that stays off).
+`scripts/check-engine.sh` pins `cf72705` here. Before building this
 branch: `git -C ~/Documents/ZeckyEngine/zecky-engine checkout tor-submit`;
 before building `main`: `... checkout main`. Once reviewed, the commit is
 to be tagged `v4.0.0-zecky.6` and pinned by tag.

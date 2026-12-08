@@ -3,7 +3,7 @@
 Written 30 Nov 2026 for issue #10, from what was measured that day on the
 owner's Mac (macOS 27.2.1, Xcode 27.2 27B52, Apple clang 21.0.0, cmake 4.4.5,
 pkg-config 3.0.11, perl 5.34.1). The plan below is not built yet; target:
-the NU 7.1 node update in December. Until then the pins in
+the NU8 node update. Until then the pins in
 `ZeckyLockIt/GoMaxNode.swift` and `FIDO/lib.sha256` stay as they are.
 
 Why it matters: every Genuine node answer is covered by the CDHash Apple

@@ -22,12 +22,12 @@ Before: height 3,660,343, about 10 Dec 2026 (Zakura v1.9.0,
 checked 29 Nov 2026; `ESTIMATED_RELEASE_HEIGHT` 3,621,814). v1.8.5 to v1.8.9
 stopped at 3,643,309 (about 5 Dec). Zakura's main moved the stop with its own
 commit `4569ed0da` ("extend Mainnet support to December 10"), released in
-v1.9.0. NU 7.1 is on Zakura's main without activation heights and is not in
+v1.9.0. NU 7.1 (now planned as NU8) is on Zakura's main without activation heights and is not in
 v1.9.0: another node update follows in December. Warnings start three days
 before.
 
 Both Lock it Mac (build 16) and Rock it (0.3.22) run v1.9.0 since 29 Nov 2026.
-Next: the NU 7.1 node update, in December, before 3,660,343.
+Next: the NU8 node update, once Zakura releases it with heights.
 
 Not checked: whether Zaino has a stop date of its own.
 

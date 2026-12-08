@@ -1,4 +1,5 @@
 import Foundation
+import ZcashLightClientKit
 
 /// NU7, the Zcash network upgrade at block 3,543,405 (5 November 2026).
 /// From there a block comes every 25 seconds instead of 75, and
@@ -29,10 +30,103 @@ enum NetworkUpgrade {
 
     struct Paused: Error, CustomStringConvertible { var description: String { NetworkUpgrade.pausedText } }
 
-    /// Throws `Paused` when releases are paused.
-    static func checkReleases(networkHeight: Int) throws {
-        if releasesPaused(networkHeight: networkHeight) { throw Paused() }
+    /// NU8 safety net (Dec 2026): the server already runs NU8, which this
+    /// engine cannot build for. Syncing and receiving go on; sending waits.
+    static let nu8AheadText = "The Zcash network has upgraded (NU8). Sending waits for a Zecky update. Your Zcash is safe and receiving keeps working. Nothing was sent."
+    struct NU8Ahead: Error, CustomStringConvertible { var description: String { NetworkUpgrade.nu8AheadText } }
+
+    /// NU8 phase 1 (behind `NU8Check.enabled`, off): NU8's height is known
+    /// and agreed, and the payment could still be waiting when it comes.
+    static func nu8SoonText(_ height: Int) -> String {
+        "The Zcash network upgrades (NU8) at block \(height.formatted(.number.locale(Locale(identifier: "en_US")))). Sending pauses from \(pauseBefore) blocks before it until Lock it is updated. Your Zcash is safe and receiving keeps working. Nothing was sent."
     }
+    struct NU8Soon: Error, CustomStringConvertible {
+        let height: Int
+        var description: String { NetworkUpgrade.nu8SoonText(height) }
+    }
+
+    /// Throws when nothing may be sent: before an upgrade the engine does not
+    /// know (NU7 switch), once the network runs NU8 (safety net), or, with
+    /// NU8 phase 1 on, from 40 blocks before an agreed NU8 height.
+    static func checkReleases(networkHeight: Int,
+                              upgradeAhead: Bool = ZeckyNextUpgrade.shared.seen != nil,
+                              nu8Height: Int? = NU8Check.agreedHeight) throws {
+        if releasesPaused(networkHeight: networkHeight) { throw Paused() }
+        if upgradeAhead { throw NU8Ahead() }
+        if let nu8Height, networkHeight + 1 >= nu8Height - pauseBefore { throw NU8Soon(height: nu8Height) }
+    }
+}
+
+/// NU8 phase 1 (Zcash Labs' wallet guidance, Dec 2026), prepared before
+/// zcash_protocol 0.12: learn NU8's height at runtime, so a wallet that is
+/// not updated in time pauses instead of sending what the network refuses.
+/// Behind a switch that stays off until the engine can build for NU8.
+///
+/// - Allowlisted: only an upgrade named "NU8" counts; anything else is ignored.
+/// - Forward only: its height must come after NU7.
+/// - Stateless: computed again each time, nothing stored, no database change.
+/// - Quorum: the owner's node decides alone; without one, at least two of
+///   three independent public servers (each over its own Tor circuit) must
+///   name the same height. One server alone is ignored; servers that name
+///   different heights change nothing and say so plainly.
+enum NU8Check {
+    static let upgradeName = "NU8"
+    static let branchID: Int32 = 0x42E1_3092
+
+    /// Off in every release build. In a debug build only:
+    ///   open "Zecky Lock it.app" --args -nu8.phase1 YES
+    static var enabled: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "nu8.phase1")
+        #else
+        return false
+        #endif
+    }
+
+    /// What one source said: the next upgrade's name and height ("" and 0:
+    /// none). nil for a source that did not answer.
+    struct Vote: Equatable {
+        var name: String
+        var height: Int
+    }
+
+    enum Outcome: Equatable {
+        case none
+        case agreed(Int)
+        case disagree
+    }
+
+    static let disagreeText = "Zcash servers disagree about the next network upgrade, so Lock it changes nothing. Sending works as before."
+
+    /// The NU8 height a vote names, if it is a valid one.
+    static func nu8Height(_ vote: Vote?) -> Int? {
+        guard let vote, vote.name.uppercased() == upgradeName, vote.height > NetworkUpgrade.nu7Height else { return nil }
+        return vote.height
+    }
+
+    /// `own`: the owner's node (Go Max or Rock it), nil when there is none or
+    /// it did not answer. `servers`: the independent public servers.
+    static func decide(own: Vote?, servers: [Vote?]) -> Outcome {
+        if let own { return nu8Height(own).map(Outcome.agreed) ?? .none }
+        let heights = servers.compactMap(nu8Height)
+        var counts: [Int: Int] = [:]
+        for h in heights { counts[h, default: 0] += 1 }
+        if let hit = counts.first(where: { $0.value >= 2 }) { return .agreed(hit.key) }
+        return heights.count >= 2 ? .disagree : .none
+    }
+
+    /// The last agreed height, in memory only; always nil while switched off.
+    static var agreedHeight: Int? {
+        guard enabled else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        return latest
+    }
+    static func remember(_ outcome: Outcome) {
+        lock.lock(); defer { lock.unlock() }
+        if case .agreed(let h) = outcome { latest = h } else { latest = nil }
+    }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var latest: Int?
 }
 
 /// Target time per block: 150 s before Blossom, 75 s from Blossom, 25 s from

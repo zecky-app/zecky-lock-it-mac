@@ -26,10 +26,11 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   `51201bfa…`** (fingerprint differs too). 1.9.1 rebuilt twice the same
   day gave the same file both times. Needs check before claiming 1.9.0
   reproduced.
-- **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
-  (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
-  update if the upgrade needs one. Waiting for Zakura's release with the
-  activation heights. See [NODE_UPDATES.md](NODE_UPDATES.md).
+- **NU8 node update** (was "NU 7.1"): Lock it Mac, Lock it Windows and
+  Rock it, and an engine update. Waiting for Zakura's release with NU8
+  heights and for zcash_protocol 0.12. Prepared: the safety net (engine
+  `cf72705`) and NU8 phase 1 behind a switch that stays off. See
+  [NODE_UPDATES.md](NODE_UPDATES.md).
 - **The 25th word on a YubiKey: announcement**, now that it is tested with
   two keys (owner, Dec 2026: copied to a spare, restored with only the
   spare): the open spec repo for other wallets and the forum post

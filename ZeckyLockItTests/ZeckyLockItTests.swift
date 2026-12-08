@@ -422,6 +422,80 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertFalse(NetworkUpgrade.releasesPaused(networkHeight: 3_600_000))
         XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: 3_600_000))
     }
+
+    // MARK: NU8 safety net and phase 1 (Dec 2026)
+
+    func testNU8SafetyNetPausesSending() {
+        // The server already runs NU8: nothing is sent, with the plain text.
+        XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: 3_700_000, upgradeAhead: true, nu8Height: nil)) {
+            XCTAssertEqual(String(describing: $0), NetworkUpgrade.nu8AheadText)
+        }
+        // No NU8 anywhere: sends as now.
+        XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: 3_700_000, upgradeAhead: false, nu8Height: nil))
+    }
+
+    func testNU8AgreedHeightPausesFortyBlocksBefore() {
+        let h = 3_800_000
+        XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: h - 42, upgradeAhead: false, nu8Height: h))
+        XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: h - 41, upgradeAhead: false, nu8Height: h))
+        XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: h + 5, upgradeAhead: false, nu8Height: h))
+    }
+
+    func testNU8QuorumNoUpgrade() {
+        let none = NU8Check.Vote(name: "", height: 0)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [none, none, none]), .none)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [nil, nil, nil]), .none, "no answers: nothing changes")
+        // Older servers report the newest active upgrade instead: not NU8, ignored.
+        let nu7 = NU8Check.Vote(name: "NU7", height: 3_543_405)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [nu7, nu7, nu7]), .none)
+    }
+
+    func testNU8QuorumAgrees() {
+        let nu8 = NU8Check.Vote(name: "NU8", height: 3_800_000)
+        let none = NU8Check.Vote(name: "", height: 0)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [nu8, nu8, none]), .agreed(3_800_000))
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [nu8, nil, nu8]), .agreed(3_800_000))
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [NU8Check.Vote(name: "nu8", height: 3_800_000), nu8, nu8]), .agreed(3_800_000))
+    }
+
+    func testNU8OneLyingServerIsIgnored() {
+        let liar = NU8Check.Vote(name: "NU8", height: 3_600_000)
+        let none = NU8Check.Vote(name: "", height: 0)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [liar, none, none]), .none)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [liar, nil, nil]), .none)
+    }
+
+    func testNU8ServersDisagree() {
+        let a = NU8Check.Vote(name: "NU8", height: 3_800_000)
+        let b = NU8Check.Vote(name: "NU8", height: 3_810_000)
+        let c = NU8Check.Vote(name: "NU8", height: 3_820_000)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [a, b, nil]), .disagree)
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [a, b, c]), .disagree)
+        // Two of three still agree: the odd one out is ignored.
+        XCTAssertEqual(NU8Check.decide(own: nil, servers: [a, a, b]), .agreed(3_800_000))
+    }
+
+    func testNU8AllowlistAndForwardOnly() {
+        // Only NU8 counts, and only after NU7.
+        XCTAssertNil(NU8Check.nu8Height(NU8Check.Vote(name: "NU9", height: 3_800_000)))
+        XCTAssertNil(NU8Check.nu8Height(NU8Check.Vote(name: "NU8", height: 3_543_405)))
+        XCTAssertNil(NU8Check.nu8Height(NU8Check.Vote(name: "NU8", height: 1_000)))
+        XCTAssertEqual(NU8Check.nu8Height(NU8Check.Vote(name: "NU8", height: 3_543_406)), 3_543_406)
+    }
+
+    func testNU8OwnNodeDecidesAlone() {
+        let nu8 = NU8Check.Vote(name: "NU8", height: 3_800_000)
+        let none = NU8Check.Vote(name: "", height: 0)
+        XCTAssertEqual(NU8Check.decide(own: nu8, servers: [none, none, none]), .agreed(3_800_000))
+        XCTAssertEqual(NU8Check.decide(own: none, servers: [nu8, nu8, nu8]), .none, "the owner's node is trusted over public servers")
+    }
+
+    func testNU8PhaseOneIsOffAndStoresNothing() {
+        XCTAssertFalse(NU8Check.enabled, "off unless the debug launch argument is given")
+        NU8Check.remember(.agreed(3_800_000))
+        XCTAssertNil(NU8Check.agreedHeight, "switched off: never used")
+        NU8Check.remember(.none)
+    }
     // MARK: Sending needs the open lock (iPhone audit C-09)
 
     @MainActor func testSendingNeedsTheOpenLock() {
