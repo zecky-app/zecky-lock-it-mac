@@ -490,6 +490,22 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(NU8Check.decide(own: none, servers: [nu8, nu8, nu8]), .none, "the owner's node is trusted over public servers")
     }
 
+    func testGoMaxReadsTheNodesPendingUpgrade() {
+        let answer: [String: Any] = [
+            "blocks": 3_700_000, "estimatedheight": 3_700_000, "verificationprogress": 1.0,
+            "upgrades": [
+                "77190ad9": ["name": "NU7", "activationheight": 3_543_405, "status": "active"],
+                "42e13092": ["name": "NU8", "activationheight": 3_800_000, "status": "pending"],
+            ] as [String: Any],
+        ]
+        XCTAssertEqual(GoMaxChainInfo(rpcResult: answer)?.nextUpgrade, NU8Check.Vote(name: "NU8", height: 3_800_000))
+        var none = answer
+        none["upgrades"] = ["77190ad9": ["name": "NU7", "activationheight": 3_543_405, "status": "active"]] as [String: Any]
+        XCTAssertEqual(GoMaxChainInfo(rpcResult: none)?.nextUpgrade, NU8Check.Vote(name: "", height: 0))
+        none["upgrades"] = nil
+        XCTAssertNil(GoMaxChainInfo(rpcResult: none)?.nextUpgrade, "no list: the node is not asked")
+    }
+
     func testNU8PhaseOneIsOffAndStoresNothing() {
         XCTAssertFalse(NU8Check.enabled, "off unless the debug launch argument is given")
         NU8Check.remember(.agreed(3_800_000))

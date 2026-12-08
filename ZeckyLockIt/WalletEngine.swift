@@ -913,11 +913,62 @@ final class WalletEngine: ObservableObject {
 
     func planIronwoodMove() async throws -> SendPlan {
         guard let synchronizer, let account else { throw EngineError.notReady }
+        await refreshNU8()
         try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
         try requireCaughtUp(account)
         let proposal = try await synchronizer.proposeOrchardToIronwoodMigration(accountUUID: account)
         let fee = proposal.totalFeeRequired().amount
         return SendPlan(proposal: proposal, to: "Ironwood", amount: max(0, orchardHeld - fee), fee: fee, toSelf: true, staysInWallet: true)
+    }
+
+    // MARK: NU8 phase 1 (behind NU8Check.enabled, off in every release)
+
+    /// Three independent operators, asked only for the upgrade check (not
+    /// for reading or sending), each over its own Tor circuit.
+    static let nu8QuorumServers: [(operator: String, host: String)] = [
+        ("zec.rocks", "zec.rocks"),
+        ("ChainSafe", "eu.zec.stardust.rest"),
+        ("Zcash Labs", "rpc.fastz.cash"),
+    ]
+
+    /// What the last check found, for the debug line in About.
+    @Published private(set) var nu8Report = "Off"
+
+    /// Asks the owner's node, or else the three servers, which upgrade comes
+    /// next, and keeps the agreed NU8 height in memory. Does nothing while
+    /// the switch is off.
+    func refreshNU8() async {
+        guard NU8Check.enabled else { nu8Report = "Off"; return }
+        guard let synchronizer else { return }
+        let node = GoMaxNode.shared
+        let own = node.readsFromNode ? node.info?.nextUpgrade : nil
+        var votes: [NU8Check.Vote?] = []
+        var lines: [String] = []
+        if let own {
+            lines.append("Go Max: next \(own.name.isEmpty ? "none" : "\(own.name) at \(own.height)")")
+        } else {
+            for server in Self.nu8QuorumServers {
+                do {
+                    let info = try await synchronizer.serverInfoOverTor(
+                        from: LightWalletEndpoint(address: server.host, port: 443, secure: true))
+                    guard info.chainName == "main" else {
+                        votes.append(nil); lines.append("\(server.host): not Mainnet"); continue
+                    }
+                    votes.append(NU8Check.Vote(name: info.upgradeName, height: Int(info.upgradeHeight)))
+                    lines.append("\(server.host): branch \(info.consensusBranchID), next \(info.upgradeName.isEmpty ? "none" : "\(info.upgradeName) at \(info.upgradeHeight)")")
+                } catch {
+                    votes.append(nil); lines.append("\(server.host): no answer")
+                }
+            }
+        }
+        let outcome = NU8Check.decide(own: own, servers: votes)
+        NU8Check.remember(outcome)
+        switch outcome {
+        case .none: lines.append("Result: no NU8 announced")
+        case .agreed(let h): lines.append("Result: NU8 at \(h)")
+        case .disagree: lines.append("Result: " + NU8Check.disagreeText)
+        }
+        nu8Report = lines.joined(separator: "\n")
     }
 
     // MARK: Outside the lock
@@ -929,6 +980,7 @@ final class WalletEngine: ObservableObject {
     /// Locks public Zcash in: shields it into this wallet's private pool.
     func planLockIn() async throws -> SendPlan {
         guard let synchronizer, let account else { throw EngineError.notReady }
+        await refreshNU8()
         try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
         try requireCaughtUp()
         guard let proposal = try await synchronizer.proposeShielding(
@@ -969,6 +1021,7 @@ final class WalletEngine: ObservableObject {
     /// request Lock it rebuilt from the checked rows (BatchRequest.uri).
     func planBatch(_ batch: BatchRequest, from: AccountUUID? = nil) async throws -> SendPlan {
         guard let synchronizer, let account = from ?? current else { throw EngineError.notReady }
+        await refreshNU8()
         try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
         try requireCaughtUp()
         try Self.checkBatch(batch, onlySaved: Contacts.onlySaved) { Contacts.name(for: $0) != nil }
@@ -992,6 +1045,7 @@ final class WalletEngine: ObservableObject {
     func plan(to address: String, amount: Int64?, memo text: String? = nil, feeIncluded: Bool = false,
               from: AccountUUID? = nil) async throws -> SendPlan {
         guard let synchronizer, let account = from ?? current else { throw EngineError.notReady }
+        await refreshNU8()
         try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
         try requireCaughtUp()
         let spendable = self.spendable(of: account)

@@ -313,6 +313,10 @@ struct GoMaxChainInfo: Equatable {
     var verificationProgress: Double
     /// Bytes the state takes on disk, as the node measures it.
     var sizeOnDisk: Int64
+    /// NU8 phase 1: the next upgrade the node has scheduled ("pending" in
+    /// its `upgrades`), the lowest if several; name "" when none is pending;
+    /// nil when the answer has no upgrade list.
+    var nextUpgrade: NU8Check.Vote?
 
     /// Reads the fields Go Max needs; nil when the answer is not what it expects.
     init?(rpcResult: Any?) {
@@ -321,13 +325,29 @@ struct GoMaxChainInfo: Equatable {
         estimatedHeight = Self.int(r["estimatedheight"]) ?? blocks
         verificationProgress = min(1, max(0, (r["verificationprogress"] as? NSNumber)?.doubleValue ?? 0))
         sizeOnDisk = Int64(Self.int(r["size_on_disk"]) ?? 0)
+        nextUpgrade = Self.pendingUpgrade(r["upgrades"])
     }
 
-    init(blocks: Int, estimatedHeight: Int, verificationProgress: Double, sizeOnDisk: Int64 = 0) {
+    init(blocks: Int, estimatedHeight: Int, verificationProgress: Double, sizeOnDisk: Int64 = 0,
+         nextUpgrade: NU8Check.Vote? = nil) {
         self.blocks = blocks
         self.estimatedHeight = estimatedHeight
         self.verificationProgress = verificationProgress
         self.sizeOnDisk = sizeOnDisk
+        self.nextUpgrade = nextUpgrade
+    }
+
+    /// `upgrades` of getblockchaininfo: branch ID -> name, activationheight, status.
+    static func pendingUpgrade(_ value: Any?) -> NU8Check.Vote? {
+        guard let all = value as? [String: Any] else { return nil }
+        let pending = all.values.compactMap { $0 as? [String: Any] }
+            .filter { ($0["status"] as? String)?.lowercased() == "pending" }
+            .compactMap { u -> NU8Check.Vote? in
+                guard let name = u["name"] as? String, let height = int(u["activationheight"]) else { return nil }
+                return NU8Check.Vote(name: name, height: height)
+            }
+            .min { $0.height < $1.height }
+        return pending ?? NU8Check.Vote(name: "", height: 0)
     }
 
     private static func int(_ value: Any?) -> Int? {
