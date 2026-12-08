@@ -10,6 +10,9 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   NU8, no database change (no migration, no resync) and a new mempool
   setting that Go Max leaves off. Built with Sprout, twice in two folders:
   same file (`9bf5a7e2…`). Zaino and arti unchanged.
+- **The status line says "Go Max"** when Lock it reads from the node on
+  this Mac (it said "Rock it · this Mac", from when Go Max was called
+  Rock it pruned). Your Rock it at home keeps its own name.
 
 ## Build 19 (0.2.0, 7 Dec 2026, bug fix)
 

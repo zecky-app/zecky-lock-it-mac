@@ -89,12 +89,13 @@ enum Server {
         return .homeNetwork
     }
 
-    /// "Rock it · home network" for the status line and Settings.
+    /// "Rock it · home network" for the status line and Settings; the node
+    /// on this Mac is simply "Go Max".
     static var nodeLabel: String? {
         switch nodeKind(host) {
         case .homeNetwork?: return "Rock it · home network"
         case .tailscaleIP?: return "Rock it · Tailscale IP"
-        case .thisMac?: return "Rock it · this Mac"
+        case .thisMac?: return "Go Max"
         case nil: return nil
         }
     }
