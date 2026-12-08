@@ -60,7 +60,8 @@ its newest known upgrade (NU7), syncing goes on instead of stopping, and
 branch mismatch still stops. It also passes GetLightdInfo's `upgradeName`
 and `upgradeHeight` on and adds `SDKSynchronizer.serverInfoOverTor(from:)`
 for NU8 phase 1 (behind a switch that stays off).
-`scripts/check-engine.sh` pins `cf72705` here. Before building this
+Then `adf6d1c`, docs only (ZECKY.md: NU8 notes for every app on this
+engine). `scripts/check-engine.sh` pins `adf6d1c` here. Before building this
 branch: `git -C ~/Documents/ZeckyEngine/zecky-engine checkout tor-submit`;
 before building `main`: `... checkout main`. Once reviewed, the commit is
 to be tagged `v4.0.0-zecky.6` and pinned by tag.
