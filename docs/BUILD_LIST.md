@@ -22,6 +22,10 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   build 17 (`scripts/build-helpers.sh`, Zaino patches in
   `GoMax/zaino-patches/`, each built at least twice in different folders,
   same file). Left: a second Mac. Plan: [REPRODUCIBLE_BUILDS.md](REPRODUCIBLE_BUILDS.md).
+- **Zakura 1.9.0 rebuilt on 8 Dec gave `25319316…`, not its pin
+  `51201bfa…`** (fingerprint differs too). 1.9.1 rebuilt twice the same
+  day gave the same file both times. Needs check before claiming 1.9.0
+  reproduced.
 - **NU 7.1 node update**, before Zakura 1.9.0's stop at block 3,660,343
   (about 10 Dec): Lock it Mac, Lock it Windows and Rock it, and an engine
   update if the upgrade needs one. Waiting for Zakura's release with the
@@ -79,6 +83,8 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
+| 20 (8 Dec 2026) | Zakura 1.9.1, rustc 1.100.1 (`20ddd017`), `build-helpers.sh`, built twice: same file | as 17 | as 17 | 27.2 (27B52) | 27.2.1 | as 18 |
+| 19 (7 Dec 2026) | as 17 | as 17 | as 17 | 27.2 (27B52) | 27.2.1 | as 18 |
 | 18 (Dec 2026) | as 17 | as 17 | as 17 | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11, OpenSSL 3.5.10 |
 | 17 (30 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` | rustc 1.96.0 (`ac68faa2`), `build-helpers.sh` | 2.8.0, rustc 1.100.0 (`0ef1bc38`), `build-helpers.sh` | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |
 | 16 (29 Nov 2026) | Zakura 1.9.0, rustc 1.100.1 (`20ddd017`) | rustc 1.96.0 (`ac68faa2`) | 2.8.0, rustc 1.100.0 (`0ef1bc38`) | 27.2 (27B52) | 27.2.1 | 4.4.5 / 5.34.1 / 3.0.11 |

@@ -912,8 +912,8 @@ final class ZeckyLockItTests: XCTestCase {
         // Build 19: asked two days before (6,912 blocks), moved about an hour
         // before (144 blocks), judged with the clock when the height is old.
         XCTAssertEqual(GoMaxSupport.askBlocks, 6_912)
-        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.askBlocks, 3_653_431)
-        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.switchBlocks, 3_660_199)
+        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.askBlocks, 3_671_715)
+        XCTAssertEqual(GoMaxSupport.releaseStopHeight - GoMaxSupport.switchBlocks, 3_678_483)
         XCTAssertNil(GoMaxSupport.blocksLeft(reported: 0, seenAt: nil, now: now, stopHeight: stop))
         XCTAssertEqual(GoMaxSupport.blocksLeft(reported: stop - 7_000, seenAt: nil, now: now, stopHeight: stop), 7_000)
         XCTAssertFalse(GoMaxSupport.asks(blocksLeft: 6_913))

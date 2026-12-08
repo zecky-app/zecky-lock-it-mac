@@ -21,7 +21,7 @@ pins in `GoMax/bin.sha256`, `GoMax/arti.sha256` and `ZeckyLockIt/GoMaxNode.swift
 
 | Program | Source | Rust | SHA-256 (after `strip -S`) |
 |---|---|---|---|
-| zakurad 1.9.0 | zakura-core/zakura `78aecf4bb194228c1c6c636383ce4ca105e4a090`, `--features sprout` | 1.100.1 (`20ddd017`) | `51201bfa5b1cc29c202d2fb7a3125df9d3fbefd0c079a8e2f4fa9d92cba7934a` |
+| zakurad 1.9.1 | zakura-core/zakura `b685f9be014e4709a99df7ac52dab2508569efb6`, `--features sprout` | 1.100.1 (`20ddd017`) | `9bf5a7e28b73fff8086240b63941b732a86eaf7ca73fd04c23c185ef1bfc3ac2` (built twice, two folders, same file, 8 Dec 2026) |
 | zainod | zingolabs/zaino `aaf8122a703704e05147d984f08ff82c789860ad` + `GoMax/zaino-patches/` | 1.96.0 (`ac68faa2`) | `7f36b245a2c0bb1f61ea56298d23bb1d3c040b68b2ca50cdbbccbf6d54652509` |
 | arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `a2bb29d5c40f91c6b67034e88cfba8f97b3cd4250d3a2a28d0ea05c0634ec5f6` |
 

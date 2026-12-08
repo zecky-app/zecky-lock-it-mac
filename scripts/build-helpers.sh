@@ -78,7 +78,7 @@ fi
 case "$PROG" in
   zakurad)
     REPO=https://github.com/zakura-core/zakura
-    COMMIT=78aecf4bb194228c1c6c636383ce4ca105e4a090   # v1.9.0
+    COMMIT=b685f9be014e4709a99df7ac52dab2508569efb6   # v1.9.1
     RUST=1.100.1
     ARGS=(-p zakura --bin zakurad --features sprout)
     EXTRA_CXX=""

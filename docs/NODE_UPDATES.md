@@ -11,7 +11,13 @@ Every Zakura release stops following the chain at a fixed block height, about
 updated before that height halts. So a new node version is due roughly every
 six weeks.
 
-**Next stop: height 3,660,343, about 10 Dec 2026** (Zakura v1.9.0,
+**Next stop: height 3,678,627, about 15 Dec 2026, 08:00 Amsterdam** (Zakura
+v1.9.1, tag `v1.9.1`, commit `b685f9be`, 7 Dec 2026; checked 8 Dec 2026: no
+NU8 in it at all, database format 32 as in 1.9.0, the new
+`[mempool] reject_shielded_pools` is empty by default and Go Max leaves it
+so). Lock it Mac runs v1.9.1 from build 20.
+
+Before: height 3,660,343, about 10 Dec 2026 (Zakura v1.9.0,
 `MAINNET_EOS_HEIGHT` in `crates/zakurad/src/components/sync/end_of_support.rs`,
 checked 29 Nov 2026; `ESTIMATED_RELEASE_HEIGHT` 3,621,814). v1.8.5 to v1.8.9
 stopped at 3,643,309 (about 5 Dec). Zakura's main moved the stop with its own

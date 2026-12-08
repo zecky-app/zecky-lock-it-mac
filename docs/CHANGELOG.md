@@ -2,6 +2,15 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 20 (0.2.0, 8 Dec 2026, bug fix)
+
+- **Go Max node: Zakura 1.9.1.** Its stop moves to block 3,678,627 (about
+  15 Dec, 08:00 Amsterdam), so the question from build 19 no longer shows.
+  The line "Node update follows" stays, with the new date. 1.9.1 has no
+  NU8, no database change (no migration, no resync) and a new mempool
+  setting that Go Max leaves off. Built with Sprout, twice in two folders:
+  same file (`9bf5a7e2…`). Zaino and arti unchanged.
+
 ## Build 19 (0.2.0, 7 Dec 2026, bug fix)
 
 - **Go Max before the node's stop.** Zakura 1.9.0 stops at block 3,660,343
