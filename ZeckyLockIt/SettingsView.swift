@@ -234,6 +234,9 @@ struct SettingsView: View {
 
     /// What the chosen server can and cannot prove, in plain words.
     private var networkNote: String {
+        if Server.isOnion {
+            return "An onion server, reached over Tor: the server never sees this Mac's internet address, and the onion address is the server's own key, so no certificate is needed. Reading the chain over Tor is slower than a direct connection."
+        }
         switch Server.nodeKind(Server.host) {
         case .homeNetwork?:
             return "Rock it on your home network, without TLS: the traffic stays inside your home. Lock it cannot check that this address is really your node. On another Wi-Fi, a stranger's device with the same numbers could answer: it cannot take anything, but it could hide or delay payments. Away from home, use Rock it's Tailscale address."
@@ -1454,7 +1457,7 @@ struct HowItWorks: View {
             "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
             "With Go Max up to date, Lock it uses no server at all: it reads the chain from its own node on this Mac.",
             "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
-            "Reading the chain from a server does not use Tor yet.",
+            "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own): then the server never sees this Mac's internet address. Other servers are read directly.",
         ]),
         Chapter(title: "For business", icon: "briefcase", summary: "Pay several recipients, watch a wallet, export.", essentials: [
             "Pay several recipients pays up to 50 people in one transaction: all of them, or none. Type them, pick them from the address book, paste many addresses at once, or import a list (address, amount in ZEC, note). Every row is checked, and the receipt shows each one with its amount and note before anything is sent.",

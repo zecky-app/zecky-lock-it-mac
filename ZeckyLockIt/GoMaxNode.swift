@@ -979,7 +979,9 @@ final class GoMaxNode: ObservableObject {
             if !switchedToNode {
                 let listening = await LocalRPC.portOpen(GoMaxConfig.zainoPort)
                 steadyLooks = (fresh?.atTip == true && listening) ? steadyLooks + 1 : 0
-                if steadyLooks >= 3, missing == nil { await switchToNode() }
+                // An onion server chosen in Network stays: it is chosen for
+                // privacy, so the node does not take its place by itself.
+                if steadyLooks >= 3, missing == nil, !Server.isOnion { await switchToNode() }
             } else if onNode {
                 await watchWallet(fresh)
             }

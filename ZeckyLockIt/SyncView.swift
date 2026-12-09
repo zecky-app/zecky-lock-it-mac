@@ -209,7 +209,7 @@ struct SyncSheet: View {
                 }
                 section("Server") {
                     line("Server", Server.nodeLabel.map { "\($0) (\(Server.host))" } ?? Server.host)
-                    line("Connection", Server.isHomeNode(Server.host) ? "Direct, to your own node" : "Encrypted (TLS)", last: true)
+                    line("Connection", Server.isOnion ? "Tor, onion service" : Server.isHomeNode(Server.host) ? "Direct, to your own node" : "Encrypted (TLS)", last: true)
                 }
                 section("Recent problems") {
                     if engine.problems.isEmpty {

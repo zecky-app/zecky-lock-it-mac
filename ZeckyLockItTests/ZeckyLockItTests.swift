@@ -423,6 +423,19 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: 3_600_000))
     }
 
+    // MARK: Onion servers (zero-indexer #40, Dec 2026)
+
+    func testOnionAddressesAreRecognised() {
+        let cake = "cakezecgh6enylxz3yya52pu4rq3bojy7zfhvnegqkq4qbbpzderjiqd.onion"
+        XCTAssertTrue(Server.isOnion(cake))
+        XCTAssertTrue(Server.isOnion(cake.uppercased()))
+        XCTAssertFalse(Server.isOnion("zec.rocks"))
+        XCTAssertFalse(Server.isOnion("onion.example.com"))
+        XCTAssertFalse(Server.isOnion("short.onion"), "only v3 addresses (56 characters)")
+        XCTAssertFalse(Server.isOnion("cakezecgh6enylxz3yya52pu4rq3bojy7zfhvnegqkq4qbbpzderji01.onion"), "0 and 1 are not base32")
+        XCTAssertFalse(Server.isHomeNode(cake))
+    }
+
     // MARK: NU8 safety net and phase 1 (Dec 2026)
 
     func testNU8SafetyNetPausesSending() {

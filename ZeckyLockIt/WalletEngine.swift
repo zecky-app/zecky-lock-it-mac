@@ -41,7 +41,21 @@ enum Server {
     /// Public servers over TLS. Your own node (Rock it) on a private address
     /// (home network, this Mac, or Tailscale) without it: at home the traffic
     /// stays inside your network, and Tailscale encrypts it on the way.
-    static var endpoint: LightWalletEndpoint { LightWalletEndpoint(address: host, port: port, secure: !isHomeNode(host)) }
+    /// A server at a .onion address is reached as a Tor onion service,
+    /// without TLS: Tor itself encrypts the connection end to end, and the
+    /// address is the server's key.
+    static var endpoint: LightWalletEndpoint {
+        LightWalletEndpoint(address: host, port: port, secure: !isHomeNode(host) && !isOnion(host))
+    }
+
+    /// A v3 onion address: 56 base32 characters, then ".onion".
+    static func isOnion(_ host: String) -> Bool {
+        let h = host.lowercased()
+        guard h.hasSuffix(".onion") else { return false }
+        let name = h.dropLast(6)
+        return name.count == 56 && name.allSatisfy { ("a"..."z").contains($0) || ("2"..."7").contains($0) }
+    }
+    static var isOnion: Bool { isOnion(host) }
 
     /// 10/8, 172.16/12, 192.168/16, 127/8 or Tailscale's 100.64/10. Same
     /// ranges as the iPhone app.
@@ -68,7 +82,7 @@ enum Server {
     static func broadcastEndpoints(overTor: Bool) -> [LightWalletEndpoint] {
         guard overTor else { return [endpoint] }
         var servers: [(host: String, port: Int)] = []
-        if !isHomeNode(host) { servers.append((host, port)) }
+        if !isHomeNode(host) && !isOnion(host) { servers.append((host, port)) }
         for preset in presets where !servers.contains(where: { $0.host == preset.host }) { servers.append((preset.host, 443)) }
         return servers.prefix(2).map { LightWalletEndpoint(address: $0.host, port: $0.port, secure: true) }
     }
@@ -92,6 +106,7 @@ enum Server {
     /// "Rock it · home network" for the status line and Settings; the node
     /// on this Mac is simply "Go Max".
     static var nodeLabel: String? {
+        if isOnion(host) { return "Onion server · Tor" }
         switch nodeKind(host) {
         case .homeNetwork?: return "Rock it · home network"
         case .tailscaleIP?: return "Rock it · Tailscale IP"
@@ -476,6 +491,7 @@ final class WalletEngine: ObservableObject {
             if let existing = self.synchronizer {
                 synchronizer = existing
             } else {
+                if Server.isOnion { await OnionGateway.shared.ready() }
                 let base = try WalletFiles.base("Wallet")
                 synchronizer = SDKSynchronizer(initializer: WalletFiles.initializer(base: base, alias: .custom("zecky-main")))
                 self.synchronizer = synchronizer
@@ -1314,8 +1330,13 @@ final class WalletEngine: ObservableObject {
     func switchServer() async throws {
         guard let synchronizer else { return }
         status = .connecting
+        // An onion server is reached through Lock it's own Tor gateway,
+        // which has to be up before the engine connects.
+        let onion = Server.isOnion
+        if onion { await OnionGateway.shared.ready() }
         do {
             try await synchronizer.switchTo(endpoint: Server.endpoint)
+            if !onion { OnionGateway.shared.stop() }
         } catch {
             // The engine stops syncing before it tries the new server and
             // leaves it stopped when that server does not answer in time.
@@ -1882,4 +1903,117 @@ enum WalletStarts {
     }
     /// For Erase everything.
     static func erase() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+/// Tor for reading from an onion server. The engine's own Tor client (Arti
+/// 0.43) reaches an onion service once and then fails to obtain new
+/// hidden-service circuits (tested 9 Dec 2026), while the Arti 2.8 inside
+/// this build reaches the same onions every time. So for an onion server
+/// Lock it starts that Arti as a Tor gateway on this Mac only (127.0.0.1),
+/// and the engine's normal gRPC connection goes through it (SOCKS5), with
+/// its usual keep-alive, time limits and reconnecting. Started only while an
+/// onion server is chosen; no onion service of its own, no wallet data.
+/// When it cannot start, an onion server cannot be reached.
+@MainActor
+final class OnionGateway {
+    static let shared = OnionGateway()
+    /// Not Arti's usual 9150, which the Genuine node's own Arti uses.
+    static let socksPort: UInt16 = 9152
+
+    private var process: Process?
+    private var lifeline: Pipe?
+
+    private var root: URL? { GoMaxNode.folder?.appendingPathComponent("arti-reading", isDirectory: true) }
+
+    private func config(_ root: URL) -> String {
+        """
+        # Written by Lock it (reading from an onion server).
+        [storage]
+        cache_dir = "\(root.appendingPathComponent("cache").path)"
+        state_dir = "\(root.appendingPathComponent("state").path)"
+
+        [logging]
+        console = "info"
+
+        [proxy]
+        socks_listen = "127.0.0.1:\(Self.socksPort)"
+        """
+    }
+
+    /// Starts the gateway if needed and waits (up to 30 s) until it takes
+    /// connections; then tells the engine to use it for onion servers.
+    func ready() async {
+        if process?.isRunning != true {
+            process = nil
+            guard start() else { OnionProxy.port = 0; return }
+        }
+        for _ in 0..<60 {
+            if await Self.listening(Self.socksPort) {
+                OnionProxy.port = Int(Self.socksPort)
+                return
+            }
+            guard process?.isRunning == true else { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        AttestLog.write("Onion gateway did not start; the engine's own Tor is used. See arti-reading.log.")
+        OnionProxy.port = 0
+    }
+
+    func stop() {
+        OnionProxy.port = 0
+        process?.interrupt()
+        process = nil
+        lifeline = nil
+    }
+
+    private func start() -> Bool {
+        guard let root, case .success(let arti) = GoMaxNode.verifiedHelper("arti"),
+              let logs = AttestLog.folder else { return false }
+        do {
+            let fm = FileManager.default
+            for dir in ["cache", "state"] {
+                try fm.createDirectory(at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
+            }
+            try fm.createDirectory(at: logs, withIntermediateDirectories: true)
+            let configURL = root.appendingPathComponent("arti.toml")
+            try config(root).write(to: configURL, atomically: true, encoding: .utf8)
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", GoMaxNode.keeper, arti.path, "proxy", "-c", configURL.path]
+            // Same as the Genuine node's Arti: the sandbox hides parent
+            // folders, so Arti's folder-permission check is off.
+            process.environment = ProcessInfo.processInfo.environment.merging(["ARTI_FS_DISABLE_PERMISSION_CHECKS": "1"]) { $1 }
+            let log = try GoMaxNode.logHandle(logs.appendingPathComponent("arti-reading.log"))
+            let lifeline = Pipe()
+            process.standardOutput = log
+            process.standardError = log
+            process.standardInput = lifeline
+            process.qualityOfService = .utility
+            try process.run()
+            self.process = process
+            self.lifeline = lifeline
+            return true
+        } catch {
+            AttestLog.write("Onion gateway: could not start Arti: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Whether something on 127.0.0.1 takes connections on this port.
+    nonisolated private static func listening(_ port: UInt16) async -> Bool {
+        await Task.detached {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            guard fd >= 0 else { return false }
+            defer { close(fd) }
+            var address = sockaddr_in()
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_port = port.bigEndian
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            return withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+                }
+            }
+        }.value
+    }
 }

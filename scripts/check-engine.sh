@@ -17,8 +17,14 @@ set -euo pipefail
 # server running NU8 no longer stops syncing; the app pauses sending) and
 # GetLightdInfo's upgrade fields plus serverInfoOverTor for NU8 phase 1.
 # Then adf6d1c, docs only (ZECKY.md: NU8 for every app on this engine).
-ENGINE_TAG="v4.0.0-zecky.5 + tor-submit"
-ENGINE_COMMIT="adf6d1c2023fdd2fcb3c2cecd36d3bd1a2e5f4d1"
+# Then 01b27e6 (9 Dec 2026, branch onion-socks, Swift only): a
+# lightwalletd at a .onion address is reached through the app's own Tor
+# gateway (SOCKS5 on 127.0.0.1) over the normal gRPC connection. The Rust
+# library and header are those of adf6d1c (no FFI change). Test build.
+# Then cb36c5e (Swift only): writes held for the SOCKS tunnel are failed
+# when it never opens, so gRPC reconnects.
+ENGINE_TAG="v4.0.0-zecky.5 + onion-socks"
+ENGINE_COMMIT="cb36c5e03cf0ff7367c615b29ae1785ddde561aa"
 SWIFTPM_ZIP_SHA256="35a3e6829555d4a3f5a5b0aafea5577318e8f81d8b27ec6a2de98ce76ba15a7c"
 MAC_LIB_SHA256="ec88e07329e28e5b691b389d79631e88b91aadf19f54b14416c353dfef3079fa"
 HEADER_SHA256="1d9cada2baa1c0f3c7f8035422e1feecd9f0bd696ce7b07ea686313d2844a2dc"
