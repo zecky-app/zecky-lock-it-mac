@@ -2,6 +2,31 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 21 (0.2.0, [release day] Dec 2026)
+
+- **Go Max node: Zakura [version].** [On release day: stop height, NU8
+  height if set, built twice to the same file, hash.]
+- **Onion servers work** (GitHub #40). Pick a .onion server and Lock it
+  starts its own Tor gateway (Arti 2.8) on this Mac, only while that
+  server is chosen; the wallet reads the chain through it. Go Max does not
+  replace an onion you picked. Sync shows "Tor, onion service". Slower
+  than a direct server and the first connection can take a moment.
+  Tested with a test onion and Cake's onion: about 3 seconds per 1,000
+  blocks (direct: about 0.4).
+- **Ready for NU8.** When the network upgrades to NU8 and this build
+  doesn't know it yet, sending stops with: "The Zcash network upgrades to
+  NU8. Sending waits for a Zecky update. Your Zcash is safe and receiving
+  keeps working. Nothing was sent." With Go Max, the block number is added
+  once the node knows it (unit tests only; no NU8 height on Mainnet yet).
+  Tested on Zakura's NU8 test network (Bonsai) with a separate testnet
+  build that does not ship: it stayed up to date through NU8 blocks, a
+  faucet payment arrived, and sending stopped with this text.
+- **Engine: block downloads stop at the server's tip.** The engine asked
+  for up to 300 blocks past the tip; some servers refuse that and the
+  wallet stalled at the tip. Engine commit 444e384, shown in About.
+- Tested 10 Dec on Mainnet: Go Max up to date, sending with and without
+  Tor, Seal it, genuine node check, quit and reopen.
+
 ## Build 20 (0.2.0, 8 Dec 2026, bug fix)
 
 - **Go Max node: Zakura 1.9.1.** Its stop moves to block 3,678,627 (about
