@@ -30,19 +30,27 @@ enum NetworkUpgrade {
 
     struct Paused: Error, CustomStringConvertible { var description: String { NetworkUpgrade.pausedText } }
 
+    /// The one text for NU8, shown when sending waits: once the network runs
+    /// NU8 (safety net), and with NU8 phase 1 from 40 blocks before it. The
+    /// block is named when Lock it knows it (Go Max, or the agreed height);
+    /// otherwise the same sentence without it. Only the text changes.
+    static func nu8Text(_ height: Int?) -> String {
+        let at = height.map { " at block \($0.formatted(.number.locale(Locale(identifier: "en_US"))))" } ?? ""
+        return "The Zcash network upgrades to NU8\(at). Sending waits for a Zecky update. Your Zcash is safe and receiving keeps working. Nothing was sent."
+    }
+
     /// NU8 safety net (Dec 2026): the server already runs NU8, which this
     /// engine cannot build for. Syncing and receiving go on; sending waits.
-    static let nu8AheadText = "The Zcash network has upgraded (NU8). Sending waits for a Zecky update. Your Zcash is safe and receiving keeps working. Nothing was sent."
-    struct NU8Ahead: Error, CustomStringConvertible { var description: String { NetworkUpgrade.nu8AheadText } }
+    struct NU8Ahead: Error, CustomStringConvertible {
+        var height: Int? = nil
+        var description: String { NetworkUpgrade.nu8Text(height) }
+    }
 
     /// NU8 phase 1 (behind `NU8Check.enabled`, off): NU8's height is known
     /// and agreed, and the payment could still be waiting when it comes.
-    static func nu8SoonText(_ height: Int) -> String {
-        "The Zcash network upgrades (NU8) at block \(height.formatted(.number.locale(Locale(identifier: "en_US")))). Sending pauses from \(pauseBefore) blocks before it until Lock it is updated. Your Zcash is safe and receiving keeps working. Nothing was sent."
-    }
     struct NU8Soon: Error, CustomStringConvertible {
         let height: Int
-        var description: String { NetworkUpgrade.nu8SoonText(height) }
+        var description: String { NetworkUpgrade.nu8Text(height) }
     }
 
     /// Throws when nothing may be sent: before an upgrade the engine does not
@@ -50,9 +58,10 @@ enum NetworkUpgrade {
     /// NU8 phase 1 on, from 40 blocks before an agreed NU8 height.
     static func checkReleases(networkHeight: Int,
                               upgradeAhead: Bool = ZeckyNextUpgrade.shared.seen != nil,
-                              nu8Height: Int? = NU8Check.agreedHeight) throws {
+                              nu8Height: Int? = NU8Check.agreedHeight,
+                              knownNU8: Int? = NU8Check.nodeHeight) throws {
         if releasesPaused(networkHeight: networkHeight) { throw Paused() }
-        if upgradeAhead { throw NU8Ahead() }
+        if upgradeAhead { throw NU8Ahead(height: nu8Height ?? knownNU8) }
         if let nu8Height, networkHeight + 1 >= nu8Height - pauseBefore { throw NU8Soon(height: nu8Height) }
     }
 }
@@ -121,6 +130,19 @@ enum NU8Check {
         lock.lock(); defer { lock.unlock() }
         return latest
     }
+    /// NU8's height as the owner's node (Go Max) lists it, before or after
+    /// activation; nil without one. Only for the text: it never pauses or
+    /// allows sending by itself, switch on or off. In memory only.
+    static var nodeHeight: Int? {
+        lock.lock(); defer { lock.unlock() }
+        return node
+    }
+    static func setNodeHeight(_ height: Int?) {
+        lock.lock(); defer { lock.unlock() }
+        node = height.flatMap { $0 > NetworkUpgrade.nu7Height ? $0 : nil }
+    }
+    nonisolated(unsafe) private static var node: Int?
+
     static func remember(_ outcome: Outcome) {
         lock.lock(); defer { lock.unlock() }
         if case .agreed(let h) = outcome { latest = h } else { latest = nil }

@@ -441,7 +441,11 @@ final class ZeckyLockItTests: XCTestCase {
     func testNU8SafetyNetPausesSending() {
         // The server already runs NU8: nothing is sent, with the plain text.
         XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: 3_700_000, upgradeAhead: true, nu8Height: nil)) {
-            XCTAssertEqual(String(describing: $0), NetworkUpgrade.nu8AheadText)
+            XCTAssertEqual(String(describing: $0), NetworkUpgrade.nu8Text(nil))
+        }
+        // With the height known (Go Max), the same sentence names the block.
+        XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: 3_700_000, upgradeAhead: true, nu8Height: nil, knownNU8: 3_690_000)) {
+            XCTAssertEqual(String(describing: $0), "The Zcash network upgrades to NU8 at block 3,690,000. Sending waits for a Zecky update. Your Zcash is safe and receiving keeps working. Nothing was sent.")
         }
         // No NU8 anywhere: sends as now.
         XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: 3_700_000, upgradeAhead: false, nu8Height: nil))
@@ -452,6 +456,20 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: h - 42, upgradeAhead: false, nu8Height: h))
         XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: h - 41, upgradeAhead: false, nu8Height: h))
         XCTAssertThrowsError(try NetworkUpgrade.checkReleases(networkHeight: h + 5, upgradeAhead: false, nu8Height: h))
+    }
+
+    func testNU8TextWithoutHeight() {
+        XCTAssertEqual(NetworkUpgrade.nu8Text(nil), "The Zcash network upgrades to NU8. Sending waits for a Zecky update. Your Zcash is safe and receiving keeps working. Nothing was sent.")
+    }
+
+    func testGoMaxReadsNU8HeightPendingOrActive() {
+        let pending: [String: Any] = ["42e13092": ["name": "NU8", "activationheight": 3_800_000, "status": "pending"]]
+        let active: [String: Any] = ["42e13092": ["name": "NU8", "activationheight": 3_800_000, "status": "active"]]
+        let other: [String: Any] = ["77190ad9": ["name": "NU7", "activationheight": 3_543_405, "status": "active"]]
+        XCTAssertEqual(GoMaxChainInfo.nu8Height(pending), 3_800_000)
+        XCTAssertEqual(GoMaxChainInfo.nu8Height(active), 3_800_000)
+        XCTAssertNil(GoMaxChainInfo.nu8Height(other))
+        XCTAssertNil(GoMaxChainInfo.nu8Height(["x": ["name": "NU8", "activationheight": 100, "status": "pending"]]), "not after NU7: ignored")
     }
 
     func testNU8QuorumNoUpgrade() {

@@ -317,6 +317,9 @@ struct GoMaxChainInfo: Equatable {
     /// its `upgrades`), the lowest if several; name "" when none is pending;
     /// nil when the answer has no upgrade list.
     var nextUpgrade: NU8Check.Vote?
+    /// NU8's activation height as the node lists it (pending or active), for
+    /// the text shown when sending waits; nil when not listed.
+    var nu8Height: Int? = nil
 
     /// Reads the fields Go Max needs; nil when the answer is not what it expects.
     init?(rpcResult: Any?) {
@@ -326,6 +329,16 @@ struct GoMaxChainInfo: Equatable {
         verificationProgress = min(1, max(0, (r["verificationprogress"] as? NSNumber)?.doubleValue ?? 0))
         sizeOnDisk = Int64(Self.int(r["size_on_disk"]) ?? 0)
         nextUpgrade = Self.pendingUpgrade(r["upgrades"])
+        nu8Height = Self.nu8Height(r["upgrades"])
+    }
+
+    /// The activation height of the upgrade named "NU8", whatever its status.
+    static func nu8Height(_ value: Any?) -> Int? {
+        guard let all = value as? [String: Any] else { return nil }
+        return all.values.compactMap { $0 as? [String: Any] }
+            .first { ($0["name"] as? String)?.uppercased() == NU8Check.upgradeName }
+            .flatMap { int($0["activationheight"]) }
+            .flatMap { $0 > NetworkUpgrade.nu7Height ? $0 : nil }
     }
 
     init(blocks: Int, estimatedHeight: Int, verificationProgress: Double, sizeOnDisk: Int64 = 0,

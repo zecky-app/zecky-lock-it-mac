@@ -505,6 +505,7 @@ final class GoMaxNode: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Self.downloadedKey)
         UserDefaults.standard.removeObject(forKey: Self.uploadedKey)
         info = nil
+        NU8Check.setNodeHeight(nil)
         retention = GoMaxConfig.retentionSyncing
         phase = .off
     }
@@ -898,7 +899,7 @@ final class GoMaxNode: ObservableObject {
             missedAnswers = 0
         }
         let next = GoMaxPhase.next(after: phase, running: nodeRunning, info: fresh, wasEverReady: wasEverReady)
-        if let fresh { info = fresh }
+        if let fresh { info = fresh; NU8Check.setNodeHeight(fresh.nu8Height) }
         updatePace(fresh, next)
         if fresh != nil { await countData() }
         rememberHeight()
