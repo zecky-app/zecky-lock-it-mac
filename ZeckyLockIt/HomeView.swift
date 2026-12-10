@@ -1422,7 +1422,10 @@ struct IronwoodSheet: View {
                 VStack(spacing: 14) {
                     Spacer()
                     Text(why).font(Theme.text(13)).foregroundStyle(Theme.red).multilineTextAlignment(.center)
-                    Text(kind == .ironwood ? "Nothing was moved." : "Nothing was locked in.").font(Theme.text(13)).foregroundStyle(Theme.muted)
+                    // Many reasons already end in "Nothing was sent."; don't say it twice.
+                    if !why.contains("Nothing was sent") {
+                        Text(kind == .ironwood ? "Nothing was moved." : "Nothing was locked in.").font(Theme.text(13)).foregroundStyle(Theme.muted)
+                    }
                     Spacer()
                 }
                 .frame(maxWidth: .infinity)
