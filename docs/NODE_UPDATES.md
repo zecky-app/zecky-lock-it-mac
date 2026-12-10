@@ -67,7 +67,7 @@ database to format 31.0.0, which older releases cannot open.
 
 | | Shipped now | Newest seen (16 Nov 2026) |
 |---|---|---|
-| Zakura | Lock it Mac: v1.9.0, commit `78aecf4b`, with `--features sprout`, from build 16 (builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
+| Zakura | Lock it Mac: v1.9.1, commit `b685f9be`, with `--features sprout`, from build 20 (builds 16 to 19: v1.9.0 `78aecf4b`; builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
 | Zaino | branch `feat/nu7`, commit `aaf8122` (2 Nov 2026) + the two Rock it patches | `feat/nu7` still at `aaf8122`. Tag `zainod-0.10.2` (11 Oct 2026) predates NU7; not checked whether it follows the chain after NU7 |
 
 Sources: github.com/zakura-core/zakura, github.com/zingolabs/zaino.
@@ -137,6 +137,43 @@ receiving worked.
   Not checked against our open item (cookie on the control port).
 - No mention of pruning or of the state format. Whether the synced data
   carries over is unverified until it is run.
+
+## Build 21: ship the day Zakura is out (written 10 Dec 2026)
+
+Build 21 waits for the Zakura release after v1.9.1 (v1.9.1 stops at
+3,678,627, about 15 Dec). It ships that day, a weekday too, and not before
+Saturday 12 Dec. Everything else in it is committed beforehand: NU8 safety
+net and text, NU8 phase 1 (off), onion servers (engine `cb36c5e`).
+
+Ready before the day:
+- Lock it and the engine committed, tests green (166 on 10 Dec).
+- Dress rehearsal: `scripts/build-helpers.sh zakurad` on Zakura's current
+  main, to see a new Rust version or Cargo feature before the day. Not a
+  pin: main is not a release.
+- This file's versions table up to date (done 10 Dec).
+
+On the day, in order (the checklist below, steps 1 to 9):
+1. Tag and commit of the new release, from github.com/zakura-core/zakura.
+   Read its CHANGELOG for: NU8 heights (Testnet 4,726,000 is on main since
+   8 Dec; a Mainnet height would make the NU8 safety net and Zaino's v7
+   support matter), database format, `[mempool] reject_shielded_pools`
+   (must stay empty by default: Go Max does not set it), Rust version,
+   `[features]` (sprout).
+2. `MAINNET_EOS_HEIGHT` from `end_of_support.rs` into
+   `GoMaxSupport.releaseStopHeight` and the top of this file.
+3. `COMMIT` and `RUST` in `scripts/build-helpers.sh`; two clean builds,
+   both `sha256:` lines equal; `scripts/gomax-helpers.sh` to pin.
+4. Run it on the owner's Go Max data: no resync, reaches the tip,
+   Genuine node answers.
+5. Tests, then by hand: receive; send over Tor and without; Go Max off
+   and on; an onion server (Cake's) and back to Go Max; quit and reopen.
+6. Acknowledgements (step 6b), About and How it works if a statement
+   changed, CHANGELOG entry for build 21.
+7. Build number 21, archive, `nested-code-pins.py`, TestFlight. Push only
+   on the owner's "push".
+
+Rock it: this file's rule is "Rock it first". Whether Rock it goes first
+this time, or the same day, is the owner's call (open, 10 Dec 2026).
 
 ## The checklist, same every time
 
