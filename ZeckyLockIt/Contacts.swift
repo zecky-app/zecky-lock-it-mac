@@ -45,7 +45,7 @@ enum Contacts {
     }
 
     static func isValid(_ address: String) -> Bool {
-        (try? Recipient(address.trimmingCharacters(in: .whitespacesAndNewlines), network: .mainnet)) != nil
+        (try? Recipient(address.trimmingCharacters(in: .whitespacesAndNewlines), network: Chain.type)) != nil
     }
 
     enum Problem: Error, CustomStringConvertible {

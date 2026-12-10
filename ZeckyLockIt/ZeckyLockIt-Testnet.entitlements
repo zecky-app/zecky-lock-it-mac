@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- DebugTestnet only (bundle app.zecky.lockit.testnet): a separate app
+	     for testing on Zcash testnet. Its own container and its own keychain
+	     group, so it cannot see the mainnet wallet. No App Attest, no
+	     associated domains, no Go Max (mainnet only). -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.usb</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- The onion gateway (Arti) listens on 127.0.0.1. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)app.zecky.lockit.testnet</string>
+	</array>
+</dict>
+</plist>

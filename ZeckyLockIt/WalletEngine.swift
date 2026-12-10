@@ -7,6 +7,27 @@ import libzcashlc
 /// iPhone app. The chosen server can name your own node (a home or Tailscale
 /// address), so it is kept in the Keychain (this Mac only, never synced or
 /// in a backup), not in the app's settings file (iPhone audit C-29).
+/// Which Zcash network this build uses: mainnet, except in the DebugTestnet
+/// configuration (scheme "ZeckyLockIt Testnet", bundle
+/// app.zecky.lockit.testnet, its own container and keychain group), a
+/// separate debug app for testing NU8 on Zakura's testnet fork (Bonsai).
+/// ZECKY_TESTNET is set in no other configuration, so no release has it.
+enum Chain {
+    #if ZECKY_TESTNET
+    static let isTestnet = true
+    static let type: NetworkType = .testnet
+    static let addressPrefix = "utest1"
+    static let lightwalletdName = "test"
+    /// Zcash Labs' resettable NU8 fork of public Testnet (Bonsai).
+    static let testServer = (host: "nu8.valargroup.dev", port: 443)
+    #else
+    static let isTestnet = false
+    static let type: NetworkType = .mainnet
+    static let addressPrefix = "u1"
+    static let lightwalletdName = "main"
+    #endif
+}
+
 enum Server {
     static let defaultHost = "zec.rocks"
     static let presets: [(label: String, host: String)] = [
@@ -16,8 +37,14 @@ enum Server {
         ("South America", "sa.zec.rocks"),
         ("Asia Pacific", "ap.zec.rocks"),
     ]
+    #if ZECKY_TESTNET
+    // The testnet build reads from Bonsai only, whatever was chosen.
+    static var host: String { Chain.testServer.host }
+    static var port: Int { Chain.testServer.port }
+    #else
     static var host: String { saved?.host ?? defaultHost }
     static var port: Int { saved?.port ?? 443 }
+    #endif
 
     private struct Saved: Codable, Equatable { var host: String; var port: Int }
     private static let service = "app.zecky.lockit.mac.server"
@@ -81,6 +108,10 @@ enum Server {
     /// from your internet address. Without Tor: the server Lock it reads from.
     static func broadcastEndpoints(overTor: Bool) -> [LightWalletEndpoint] {
         guard overTor else { return [endpoint] }
+        #if ZECKY_TESTNET
+        // Never to a mainnet server: testnet payments go to Bonsai only.
+        return [endpoint]
+        #endif
         var servers: [(host: String, port: Int)] = []
         if !isHomeNode(host) && !isOnion(host) { servers.append((host, port)) }
         for preset in presets where !servers.contains(where: { $0.host == preset.host }) { servers.append((preset.host, 443)) }
@@ -261,7 +292,7 @@ enum WalletFiles {
             dataDbURL: base.appendingPathComponent("data.db"),
             torDirURL: base.appendingPathComponent("tor", isDirectory: true),
             endpoint: Server.endpoint,
-            network: ZcashNetworkBuilder.network(for: .mainnet),
+            network: ZcashNetworkBuilder.network(for: Chain.type),
             spendParamsURL: base.appendingPathComponent("sapling-spend.params"),
             outputParamsURL: base.appendingPathComponent("sapling-output.params"),
             saplingParamsSourceURL: .default,
@@ -673,7 +704,7 @@ final class WalletEngine: ObservableObject {
         guard let synchronizer else { throw EngineError.notReady }
         var seed = try StoredWallet(phrase: phrase, birthday: birthday, passphrase: passphrase).seed()
         defer { Wipe.bytes(&seed) }
-        let tool = DerivationTool(networkType: .mainnet)
+        let tool = DerivationTool(networkType: Chain.type)
         let usk = try tool.deriveUnifiedSpendingKey(seed: seed, accountIndex: Zip32AccountIndex(0))
         let ufvk = try tool.deriveUnifiedFullViewingKey(from: usk)
         // The engine wants the seed's ZIP 32 fingerprint together with the
@@ -957,7 +988,16 @@ final class WalletEngine: ObservableObject {
         guard NU8Check.enabled else { nu8Report = "Off"; return }
         guard let synchronizer else { return }
         let node = GoMaxNode.shared
-        let own = node.readsFromNode ? node.info?.nextUpgrade : nil
+        var own = node.readsFromNode ? node.info?.nextUpgrade : nil
+        #if ZECKY_TESTNET
+        // Testnet build: Bonsai is the only server, so it counts as the
+        // owner's node (one vote, no quorum). For testing phase 1 only.
+        if let info = try? await synchronizer.serverInfoOverTor(
+            from: LightWalletEndpoint(address: Chain.testServer.host, port: Chain.testServer.port, secure: true)),
+           info.chainName == Chain.lightwalletdName {
+            own = NU8Check.Vote(name: info.upgradeName, height: Int(info.upgradeHeight))
+        }
+        #endif
         var votes: [NU8Check.Vote?] = []
         var lines: [String] = []
         if let own {
@@ -967,7 +1007,7 @@ final class WalletEngine: ObservableObject {
                 do {
                     let info = try await synchronizer.serverInfoOverTor(
                         from: LightWalletEndpoint(address: server.host, port: 443, secure: true))
-                    guard info.chainName == "main" else {
+                    guard info.chainName == Chain.lightwalletdName else {
                         votes.append(nil); lines.append("\(server.host): not Mainnet"); continue
                     }
                     votes.append(NU8Check.Vote(name: info.upgradeName, height: Int(info.upgradeHeight)))
@@ -1025,7 +1065,7 @@ final class WalletEngine: ObservableObject {
     /// be used. Row numbers start at 1, as on the receipt.
     nonisolated static func checkBatch(_ batch: BatchRequest, onlySaved: Bool, saved: (String) -> Bool) throws {
         for (i, p) in batch.payments.enumerated() {
-            guard let recipient = try? Recipient(p.address, network: .mainnet) else { throw BatchProblem.badAddress(i + 1) }
+            guard let recipient = try? Recipient(p.address, network: Chain.type) else { throw BatchProblem.badAddress(i + 1) }
             if case .tex = recipient { throw BatchProblem.tex(i + 1) }
             if p.memoBytes?.isEmpty == false, case .transparent = recipient { throw BatchProblem.noteToPublic(i + 1) }
             if onlySaved && !saved(p.address) { throw BatchProblem.notSaved(i + 1) }
@@ -1066,7 +1106,7 @@ final class WalletEngine: ObservableObject {
         try requireCaughtUp()
         let spendable = self.spendable(of: account)
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let recipient = try? Recipient(trimmed, network: .mainnet) else { throw SendError.badAddress }
+        guard let recipient = try? Recipient(trimmed, network: Chain.type) else { throw SendError.badAddress }
         var memo: Memo?
         if let text {
             switch recipient { case .transparent, .tex: throw SendError.noteToPublic; default: break }
@@ -1179,7 +1219,7 @@ final class WalletEngine: ObservableObject {
         // closer while the payment was being reviewed.
         try NetworkUpgrade.checkReleases(networkHeight: networkHeight)
         try requireCaughtUp()
-        let key = try DerivationTool(networkType: .mainnet)
+        let key = try DerivationTool(networkType: Chain.type)
             .deriveUnifiedSpendingKey(seed: seed, accountIndex: Zip32AccountIndex(0))
         // Made first, handed over second: where it goes is Lock it's choice,
         // not the engine's (Tor, or the server Lock it reads from).
@@ -1345,6 +1385,20 @@ final class WalletEngine: ObservableObject {
             throw error
         }
     }
+
+    #if ZECKY_TESTNET
+    /// Testnet build, About: the branch this engine signs for at the tip
+    /// (0x77190AD9 = NU7: the engine knows testnet's NU7).
+    var testnetBranchLine: String {
+        guard networkHeight > 0 else { return "…" }
+        let branch = UInt32(bitPattern: zcashlc_branch_id_for_height(Int32(networkHeight), 0))
+        return String(format: "0x%08X at %d", branch, networkHeight)
+    }
+    /// Testnet build, About: whether the safety net sees NU8 ahead.
+    var testnetServerLine: String {
+        ZeckyNextUpgrade.shared.seen.map { String(format: "NU8 ahead (0x%08X)", $0) } ?? "same as the engine"
+    }
+    #endif
 
     /// Removes the wallet database and everything the engine stored.
     func erase() async throws {
@@ -1604,6 +1658,15 @@ final class WalletEngine: ObservableObject {
 
     private func apply(_ state: SynchronizerState) {
         let scanned = Int(state.fullyScannedHeight)
+        #if ZECKY_TESTNET
+        // Testnet build: the engine's own words for every error, to see why
+        // a block is not checked (Bonsai test, 10 Dec 2026).
+        if case .error(let error) = state.syncStatus {
+            let raw = "Engine: \(error) · engine tip \(state.latestBlockHeight), wallet \(state.fullyScannedHeight)"
+            if problems.first?.message != raw { recordProblem(raw) }
+            NSLog("[testnet] %@", raw)
+        }
+        #endif
         if case .error(let error) = state.syncStatus, SyncMath.isDroppedConnection(String(describing: error)) {
             if droppedSince == nil { droppedSince = Date() }
             recordProblem(SyncMath.droppedText)

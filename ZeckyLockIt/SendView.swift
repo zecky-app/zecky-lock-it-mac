@@ -932,7 +932,7 @@ struct SendComposer: View {
             return
         }
         // The offline phone cannot sign to a Sapling-only address.
-        if purpose == .sealIt, let r = try? Recipient(to.trimmingCharacters(in: .whitespacesAndNewlines), network: .mainnet),
+        if purpose == .sealIt, let r = try? Recipient(to.trimmingCharacters(in: .whitespacesAndNewlines), network: Chain.type),
            case .sapling = r {
             problem = SealItFlow.FlowError.saplingRecipient.errorDescription
             return

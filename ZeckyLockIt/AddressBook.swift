@@ -52,7 +52,7 @@ enum AddressBook {
         guard let wallet = engine.currentAccount else { throw WalletEngine.EngineError.notReady }
         var list = load(wallet)
         let usage = try await engine.addressUsage(of: wallet)
-        let discovered = usage.keys.filter { !list.contains($0) && $0.hasPrefix("u1") }.sorted()
+        let discovered = usage.keys.filter { !list.contains($0) && $0.hasPrefix(Chain.addressPrefix) }.sorted()
         if !discovered.isEmpty { list.append(contentsOf: discovered); save(list, for: wallet) }
         if let unused = list.first(where: { (usage[$0] ?? 0) == 0 }) { return (wallet, unused) }
         let fresh = try await engine.freshShieldedAddress(of: wallet)

@@ -23,8 +23,10 @@ set -euo pipefail
 # library and header are those of adf6d1c (no FFI change). Test build.
 # Then cb36c5e (Swift only): writes held for the SOCKS tunnel are failed
 # when it never opens, so gRPC reconnects.
+# Then 444e384 (Swift only): block streams never reach past the server's
+# tip (Ztreamer refuses such ranges; Bonsai, 10 Dec 2026).
 ENGINE_TAG="v4.0.0-zecky.5 + onion-socks"
-ENGINE_COMMIT="cb36c5e03cf0ff7367c615b29ae1785ddde561aa"
+ENGINE_COMMIT="444e3841c9b4f5bcd8569dda613ba0fc655a6b38"
 SWIFTPM_ZIP_SHA256="35a3e6829555d4a3f5a5b0aafea5577318e8f81d8b27ec6a2de98ce76ba15a7c"
 MAC_LIB_SHA256="ec88e07329e28e5b691b389d79631e88b91aadf19f54b14416c353dfef3079fa"
 HEADER_SHA256="1d9cada2baa1c0f3c7f8035422e1feecd9f0bd696ce7b07ea686313d2844a2dc"

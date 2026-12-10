@@ -381,6 +381,9 @@ final class GoMaxNode: ObservableObject {
     /// What stands in the way of switching on, or nil.
     func blocker() -> String? {
         guard Self.isAvailable else { return "This build of Lock it has no node inside." }
+        #if ZECKY_TESTNET
+        return "Go Max runs on mainnet only; this is the testnet build."
+        #endif
         // A node that already has its data needs no new room to start again.
         if hasData { return nil }
         let values = try? URL(fileURLWithPath: NSHomeDirectory())

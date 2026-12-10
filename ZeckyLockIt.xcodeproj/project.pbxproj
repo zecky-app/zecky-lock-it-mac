@@ -528,6 +528,25 @@
 			};
 			name = Debug;
 		};
+		A10000000000000000000E01 /* DebugTestnet */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG ZECKY_TESTNET";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = DebugTestnet;
+		};
 		A10000000000000000000014 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -587,6 +606,50 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
+		};
+		A10000000000000000000E02 /* DebugTestnet */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "ZeckyLockIt/ZeckyLockIt-Testnet.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 20;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zecky Lock it Testnet";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSCameraUsageDescription = "To scan QR codes from your signing device or a viewing key. The camera is only on while a scan screen is open.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = zecky.app;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To reach your own Zcash node (Rock it) on your home network.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.0;
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/FIDO/lib/libfido2.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcbor.a",
+					"$(PROJECT_DIR)/FIDO/lib/libcrypto.a",
+					"-lz",
+					"-framework",
+					IOKit,
+					"-framework",
+					CoreFoundation,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit.testnet;
+				PRODUCT_MODULE_NAME = ZeckyLockIt;
+				PRODUCT_NAME = "Zecky Lock it";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
+				SWIFT_VERSION = 5.0;
+			};
+			name = DebugTestnet;
 		};
 		A10000000000000000000016 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -652,6 +715,26 @@
 			};
 			name = Debug;
 		};
+		A10000000000000000000E03 /* DebugTestnet */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 20;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.zecky.lockit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/FIDO/module";
+				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/FIDO/include";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zecky Lock it.app/Contents/MacOS/Zecky Lock it";
+			};
+			name = DebugTestnet;
+		};
 		A10000000000000000000089 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -679,6 +762,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A10000000000000000000013 /* Debug */,
+				A10000000000000000000E01 /* DebugTestnet */,
 				A10000000000000000000014 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
@@ -688,6 +772,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A10000000000000000000015 /* Debug */,
+				A10000000000000000000E02 /* DebugTestnet */,
 				A10000000000000000000016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
@@ -697,6 +782,7 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A10000000000000000000088 /* Debug */,
+				A10000000000000000000E03 /* DebugTestnet */,
 				A10000000000000000000089 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
