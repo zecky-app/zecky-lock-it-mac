@@ -895,7 +895,7 @@ struct SettingsView: View {
                 let n = { (v: Int) in v > 0 ? v.formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US"))) : "…" }
                 VStack(spacing: 6) {
                     aboutLine("Version", version)
-                    aboutLine("Zcash engine", "Zecky engine v4.0.0-zecky.5 + Tor sending")
+                    aboutLine("Zcash engine", "Zecky engine v4.0.0-zecky.5 + Tor sending, onion servers")
                     aboutLine("Current block", n(engine.networkHeight))
                     aboutLine("Wallet birthday", n(engine.birthdayHeight))
                     aboutLine("Server", Server.nodeLabel.map { "\($0) (\(Server.host))" } ?? Server.host)
@@ -924,7 +924,7 @@ struct SettingsView: View {
                     .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
                 if showTechnical {
                     VStack(spacing: 6) {
-                        aboutLine("Engine", "v4.0.0-zecky.5 + Tor sending · commit cf72705")
+                        aboutLine("Engine", "v4.0.0-zecky.5 + Tor sending, onion servers · commit cb36c5e")
                         aboutLine("Engine fingerprint (Mac)", "ec88e073…3079fa")
                         aboutLine("NU7 check", WalletSelfTest.engineBranch(at: NetworkUpgrade.nu7Height) == 0x7719_0AD9 ? "Signs for NU7 (0x77190AD9)" : "Does not know NU7")
                         aboutLine("Swift SDK", "ZcashLightClientKit 4.0.0")
@@ -1457,7 +1457,7 @@ struct HowItWorks: View {
             "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
             "With Go Max up to date, Lock it uses no server at all: it reads the chain from its own node on this Mac.",
             "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
-            "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own): then the server never sees this Mac's internet address. Other servers are read directly.",
+            "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own). Lock it then starts the Tor that comes inside this build (Arti 2.8, the Tor Project's Tor in Rust) on this Mac only, and reads through it, so the server never sees this Mac's internet address. It runs only while an onion server is chosen. Go Max does not replace an onion server you chose. Reading over Tor is slower than direct; the first connection can take a moment while Tor finds its way. Other servers are read directly.",
         ]),
         Chapter(title: "For business", icon: "briefcase", summary: "Pay several recipients, watch a wallet, export.", essentials: [
             "Pay several recipients pays up to 50 people in one transaction: all of them, or none. Type them, pick them from the address book, paste many addresses at once, or import a list (address, amount in ZEC, note). Every row is checked, and the receipt shows each one with its amount and note before anything is sent.",
