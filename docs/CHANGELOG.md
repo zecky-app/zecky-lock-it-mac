@@ -17,6 +17,14 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   reach Go Max" until Lock it was opened again. Now, once the node is ready,
   the wallet is started on it again, at most once a minute. Nothing else is
   switched.
+- **Go Max takes over again after you pick another server.** Choosing a
+  server by hand while Go Max was on (for example an onion, then Default)
+  left Lock it on that server until Go Max was switched off and on. Now Go
+  Max takes over again within about a minute, as after a start. An onion
+  you choose still stays.
+- **Onion servers fail closed.** If Lock it's Tor gateway cannot start, an
+  onion server is not reached at all, instead of its name being handed to
+  macOS. Engine commit 39a0715, shown in About.
 - **Reproducible in other folders.** Before, the build folder's path length
   changed 48 bytes of Zakura, Zaino and Arti (the program's ID set by Apple's
   linker, and its signature), so a rebuild in another folder did not match.
@@ -41,7 +49,7 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
   faucet payment arrived, and sending stopped with this text.
 - **Engine: block downloads stop at the server's tip.** The engine asked
   for up to 300 blocks past the tip; some servers refuse that and the
-  wallet stalled at the tip. Engine commit 444e384, shown in About.
+  wallet stalled at the tip (engine commit 444e384).
 - Tested 10 Dec on Mainnet: Go Max up to date, sending with and without
   Tor, Seal it, genuine node check, quit and reopen.
 

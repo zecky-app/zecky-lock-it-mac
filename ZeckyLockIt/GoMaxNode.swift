@@ -995,6 +995,16 @@ final class GoMaxNode: ObservableObject {
         if next == .ready {
             wasEverReady = true
             if !widened { await widen(); return }
+            // The owner chose another server by hand after Go Max had switched
+            // to the node (seen 11 Dec 2026: an onion, then Default). Without
+            // this, Go Max kept thinking it was on the node and never took
+            // over again until it was switched off and on. Now it counts its
+            // steady looks again, as after a start; an onion still stays.
+            if switchedToNode && !onNode {
+                switchedToNode = false
+                steadyLooks = 0
+                Self.previousServer = nil
+            }
             // Only once Zaino accepts connections: it needs a while after a
             // start, and Lock it would say it can't reach the node meanwhile.
             if !switchedToNode {

@@ -2018,7 +2018,7 @@ final class OnionGateway {
             guard process?.isRunning == true else { break }
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
-        AttestLog.write("Onion gateway did not start; the engine's own Tor is used. See arti-reading.log.")
+        AttestLog.write("Onion gateway did not start; the onion server is not reached (never directly). See arti-reading.log.")
         OnionProxy.port = 0
     }
 
