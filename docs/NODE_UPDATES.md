@@ -149,8 +149,15 @@ receiving worked.
   that moves the stop will almost certainly bring it: back up the owner's
   Go Max data before that day (APFS clone, as for 1.9.0).
 - To check on the day of the next release (needs check, not tested):
-  - Zaino and the seventh value pool (`fdldf`) in `getblockchaininfo` and
-    verbose `getblock`: v1.9.2 asks RPC clients to accept it.
+  - Zaino and the seventh value pool (`fdldf`): tested 11 Dec 2026, fine
+    for the wallet. v1.9.3 (built with Sprout, `865d26ba…`) opened an APFS
+    clone of the owner's Go Max data without a resync (format 35) and lists
+    `fdldf` on Mainnet. Our zainod (`aaf8122` + the two patches, ephemeral)
+    on that clone, other ports: Lock it synced to the tip (3,665,910)
+    through it, no problems, 0 "unknown value pool" in Zaino's log. Zaino
+    only knows six pools in its own JSON-RPC `getblockchaininfo` and in its
+    verbose-block conversion; neither is on the wallet's gRPC path. No
+    Zaino patch needed.
   - Genuine node statements list the value pools (`AttestedStatement`):
     a new pool changes the statement, so nodes on different Zakura
     versions may stop agreeing.
