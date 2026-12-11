@@ -65,9 +65,9 @@ database to format 31.0.0, which older releases cannot open.
 
 ## Versions (the one place they are written down)
 
-| | Shipped now | Newest seen (16 Nov 2026) |
+| | Shipped now | Newest seen (11 Dec 2026) |
 |---|---|---|
-| Zakura | Lock it Mac: v1.9.1, commit `b685f9be`, with `--features sprout`, from build 20 (builds 16 to 19: v1.9.0 `78aecf4b`; builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.0, commit `78aecf4b` (lightweight tag, not signed, on a commit of 27 Nov 2026 UTC) |
+| Zakura | Lock it Mac: v1.9.1, commit `b685f9be`, with `--features sprout`, from build 20 (builds 16 to 19: v1.9.0 `78aecf4b`; builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.3 (11 Dec 2026, final), same stop as v1.9.1: skipped, see below |
 | Zaino | branch `feat/nu7`, commit `aaf8122` (2 Nov 2026) + the two Rock it patches | `feat/nu7` still at `aaf8122`. Tag `zainod-0.10.2` (11 Oct 2026) predates NU7; not checked whether it follows the chain after NU7 |
 
 Sources: github.com/zakura-core/zakura, github.com/zingolabs/zaino.
@@ -137,6 +137,28 @@ receiving worked.
   Not checked against our open item (cookie on the control port).
 - No mention of pruning or of the state format. Whether the synced data
   carries over is unverified until it is run.
+
+## 1.9.2 and 1.9.3: skipped (11 Dec 2026)
+
+- v1.9.2 (pre-release, 10 Dec) and v1.9.3 (final, 11 Dec, 05:38 Amsterdam)
+  keep the Mainnet stop at 3,678,627, the same as v1.9.1. Shipping them
+  gives Go Max nothing. v1.9.2's header said "around December 13"; v1.9.3
+  says "around December 15 (UTC)", which matches Lock it's own count
+  (15 Dec, about 08:00 Amsterdam).
+- Database format 35, one way: older nodes can't open it. The next release
+  that moves the stop will almost certainly bring it: back up the owner's
+  Go Max data before that day (APFS clone, as for 1.9.0).
+- To check on the day of the next release (needs check, not tested):
+  - Zaino and the seventh value pool (`fdldf`) in `getblockchaininfo` and
+    verbose `getblock`: v1.9.2 asks RPC clients to accept it.
+  - Genuine node statements list the value pools (`AttestedStatement`):
+    a new pool changes the statement, so nodes on different Zakura
+    versions may stop agreeing.
+  - v1.9.3 counts one fee action per 160 bytes of transparent input
+    (ZIP 317 uses 150): most likely no effect on Lock it in; test it.
+- Build 21: if a release that moves the stop is out by Saturday 12 Dec
+  evening, it goes in; if not, build 21 ships that evening with v1.9.1 and
+  the node follows in a bug-fix build when the release is out.
 
 ## Build 21: ship the day Zakura is out (written 10 Dec 2026)
 
