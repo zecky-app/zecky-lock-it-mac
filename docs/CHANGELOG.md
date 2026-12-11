@@ -2,7 +2,7 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
-## Build 21 (0.2.0, [release day] Dec 2026)
+## Build 21 (0.2.0, 11 Dec 2026)
 
 - **Go Max node: Zakura 1.9.3** (was 1.9.1). Its stop stays at block
   3,678,627 (about 15 Dec); the update that moves it follows when Zakura
