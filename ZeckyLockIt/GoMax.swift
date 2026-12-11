@@ -301,6 +301,14 @@ enum GoMaxReading {
     static func walletQuiet(nodeBlocks: Int, walletNetwork: Int) -> Bool {
         walletNetwork > 0 && nodeBlocks - walletNetwork >= quietBlocks
     }
+
+    /// While the wallet cannot reach the ready node, its engine is started
+    /// again at most this often.
+    static let retryEvery: TimeInterval = 60
+    static func retryDue(last: Date?, now: Date) -> Bool {
+        guard let last else { return true }
+        return now.timeIntervalSince(last) >= retryEvery
+    }
 }
 
 /// The part of Zakura's getblockchaininfo answer Go Max reads.

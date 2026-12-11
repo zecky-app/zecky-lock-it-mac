@@ -4,8 +4,26 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
 ## Build 21 (0.2.0, [release day] Dec 2026)
 
-- **Go Max node: Zakura [version].** [On release day: stop height, NU8
-  height if set, built twice to the same file, hash.]
+- **Go Max node: Zakura 1.9.3** (was 1.9.1). Its stop stays at block
+  3,678,627 (about 15 Dec); the update that moves it follows when Zakura
+  releases it. 1.9.3 brings security limits on what misbehaving peers can
+  make the node hold, and moves the node's database to format 35 on the
+  first start (a few minutes, no resync; one way: older versions can't open
+  it). Tested 11 Dec on a copy of the owner's Go Max data and then on the
+  data itself: no resync, at the tip. Zaino unchanged; it serves the wallet
+  with 1.9.3's new seventh value pool (`fdldf`).
+- **Go Max reconnects by itself.** If the wallet gave up while the node was
+  still starting (such as during that database upgrade), it showed "Can't
+  reach Go Max" until Lock it was opened again. Now, once the node is ready,
+  the wallet is started on it again, at most once a minute. Nothing else is
+  switched.
+- **Reproducible in other folders.** Before, the build folder's path length
+  changed 48 bytes of Zakura, Zaino and Arti (the program's ID set by Apple's
+  linker, and its signature), so a rebuild in another folder did not match.
+  The build now sets that ID from the program's own content. Tested on the
+  owner's Mac: zakurad in five folders of different lengths, zainod and arti
+  in two, the same file each time. Another user name or another Mac: not
+  tried yet. See docs/REPRODUCIBLE_BUILDS.md.
 - **Onion servers work** (GitHub #40). Pick a .onion server and Lock it
   starts its own Tor gateway (Arti 2.8) on this Mac, only while that
   server is chosen; the wallet reads the chain through it. Go Max does not

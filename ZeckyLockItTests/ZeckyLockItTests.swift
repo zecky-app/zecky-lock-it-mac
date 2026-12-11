@@ -1697,6 +1697,13 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertFalse(GoMaxReading.walletQuiet(nodeBlocks: 3_565_454, walletNetwork: 0))
     }
 
+    func testUnreachableNodeIsRetriedOnceAMinute() {
+        let t = Date(timeIntervalSince1970: 1_797_000_000)
+        XCTAssertTrue(GoMaxReading.retryDue(last: nil, now: t))
+        XCTAssertFalse(GoMaxReading.retryDue(last: t, now: t.addingTimeInterval(59)))
+        XCTAssertTrue(GoMaxReading.retryDue(last: t, now: t.addingTimeInterval(60)))
+    }
+
     func testOlderBlocksWordsAndAddWalletWords() {
         XCTAssertEqual(GoMaxWords.olderBlocks(from: 3_172_501, server: "eu.zec.rocks"),
                        "Lock it reads older blocks (from block 3,172,501) from eu.zec.rocks: this node keeps only recent blocks. It returns to this node by itself once they are checked.")

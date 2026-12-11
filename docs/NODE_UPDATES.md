@@ -67,7 +67,7 @@ database to format 31.0.0, which older releases cannot open.
 
 | | Shipped now | Newest seen (11 Dec 2026) |
 |---|---|---|
-| Zakura | Lock it Mac: v1.9.1, commit `b685f9be`, with `--features sprout`, from build 20 (builds 16 to 19: v1.9.0 `78aecf4b`; builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.3 (11 Dec 2026, final), same stop as v1.9.1: skipped, see below |
+| Zakura | Lock it Mac: v1.9.3, commit `99d73e90`, with `--features sprout`, from build 21 (build 20: v1.9.1 `b685f9be`; builds 16 to 19: v1.9.0 `78aecf4b`; builds 11 to 15: v1.8.9 `23b79de`; builds 9 and 10: v1.8.8 without Sprout). Rock it: 0.3.22 (live 29 Nov 2026), official image `zakuracore/zakura:1.9.0@sha256:b866f34987aac997fcce522a91a6ab11cf92c8e5075cf64f222c648344c4d20e` (checkpoint sync, no Sprout needed); database format 32, upgraded in place on the owner's Umbrel with no resync. Before: 0.3.21 on the official 1.8.9 image | v1.9.3 (11 Dec 2026, final), shipped in build 21 |
 | Zaino | branch `feat/nu7`, commit `aaf8122` (2 Nov 2026) + the two Rock it patches | `feat/nu7` still at `aaf8122`. Tag `zainod-0.10.2` (11 Oct 2026) predates NU7; not checked whether it follows the chain after NU7 |
 
 Sources: github.com/zakura-core/zakura, github.com/zingolabs/zaino.
@@ -138,7 +138,17 @@ receiving worked.
 - No mention of pruning or of the state format. Whether the synced data
   carries over is unverified until it is run.
 
-## 1.9.2 and 1.9.3: skipped (11 Dec 2026)
+## 1.9.2 and 1.9.3 (11 Dec 2026)
+
+Update, same day: 1.9.3 goes into build 21 after all, on the owner's call
+(security limits, and the one-way format 35 step done before the release
+that moves the stop). Built in two folders to `9c2f2e5b…` (with the
+LC_UUID fix, REPRODUCIBLE_BUILDS.md); the owner's Go Max data (backup
+`~/zecky-gomax-backup-1.9.1-2026-12-11`) opened without a resync and
+reached the tip. Found on that first start: the wallet engine gave up
+("rpc timed out") while the node upgraded its database and never started
+again; fixed in GoMaxNode.watchWallet. What follows was written before.
+
 
 - v1.9.2 (pre-release, 10 Dec) and v1.9.3 (final, 11 Dec, 05:38 Amsterdam)
   keep the Mainnet stop at 3,678,627, the same as v1.9.1. Shipping them

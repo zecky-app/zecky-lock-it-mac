@@ -201,6 +201,9 @@ final class GoMaxNode: ObservableObject {
     /// not heard of a new block for five minutes.
     @Published private(set) var walletQuiet = false
     private var reconnectedWhileQuiet = false
+    /// When the engine was last started again because it could not reach
+    /// the node (see watchWallet).
+    private var lastUnreachableRetry: Date?
     /// Lock it went back to its server and the engine could not connect to
     /// it yet; it is tried again for a minute.
     @Published private(set) var unsettled = false
@@ -867,6 +870,20 @@ final class GoMaxNode: ObservableObject {
     /// Connects once more when it has gone quiet, and says so on the page.
     private func watchWallet(_ fresh: GoMaxChainInfo?) async {
         guard let engine, let fresh else { return }
+        // The engine gave up before the node answered (seen 11 Dec 2026: the
+        // first start of Zakura 1.9.3 upgraded the database for minutes, the
+        // engine stopped with "rpc timed out" and never heard a network
+        // height, so the check below could not see it). The node is ready
+        // now: start the engine on it again, at most once a minute while it
+        // stays unreachable. Nothing else is switched.
+        if engine.serverUnreachable() {
+            if GoMaxReading.retryDue(last: lastUnreachableRetry, now: Date()) {
+                lastUnreachableRetry = Date()
+                try? await engine.switchServer()
+            }
+            return
+        }
+        lastUnreachableRetry = nil
         guard GoMaxReading.walletQuiet(nodeBlocks: fresh.blocks, walletNetwork: engine.networkHeight) else {
             walletQuiet = false
             reconnectedWhileQuiet = false
