@@ -78,7 +78,7 @@ fi
 case "$PROG" in
   zakurad)
     REPO=https://github.com/zakura-core/zakura
-    COMMIT=b685f9be014e4709a99df7ac52dab2508569efb6   # v1.9.1
+    COMMIT=99d73e90c2566bc3f414b837f81979f76605966b   # v1.9.3
     RUST=1.100.1
     ARGS=(-p zakura --bin zakurad --features sprout)
     EXTRA_CXX=""
@@ -135,7 +135,9 @@ if [ "$PROG" = zainod ]; then
 fi
 fi
 
-MAP="--remap-path-prefix=$SRC=/zecky/src --remap-path-prefix=$CARGO_HOME=/zecky/cargo --remap-path-prefix=$TARGET=/zecky/target --remap-path-prefix=$RUSTUP_HOME=/zecky/rustup"
+# -reproducible alone did not make LC_UUID independent of the build folder;
+# fix-uuid.py below does (11 Dec 2026). Kept: the passing test used both.
+MAP="--remap-path-prefix=$SRC=/zecky/src --remap-path-prefix=$CARGO_HOME=/zecky/cargo --remap-path-prefix=$TARGET=/zecky/target --remap-path-prefix=$RUSTUP_HOME=/zecky/rustup -C link-arg=-Wl,-reproducible"
 CMAP="-ffile-prefix-map=$SRC=/zecky/src -ffile-prefix-map=$CARGO_HOME=/zecky/cargo -ffile-prefix-map=$TARGET=/zecky/target"
 export RUSTFLAGS="$MAP"
 export CFLAGS="$CMAP"
@@ -154,6 +156,15 @@ else
   cp "$TARGET/release/$PROG" "$OUT/$PROG"
 fi
 /usr/bin/strip -S "$OUT/$PROG"
+# Apple's linker derives LC_UUID from the link, including object file paths
+# whose length follows the build folder and the user name: same code, other
+# folder, other SHA-256 (11 Dec 2026: 48 bytes, LC_UUID and the ad-hoc
+# signature). The UUID is set from the program's own content instead, then
+# signed ad-hoc again under the program's name. Tested: three folders of
+# 3, 15 and 37 characters gave one SHA-256.
+/usr/bin/codesign --remove-signature "$OUT/$PROG"
+/usr/bin/python3 -I "$ROOT/scripts/fix-uuid.py" "$OUT/$PROG"
+/usr/bin/codesign -f -s - -i "$PROG" "$OUT/$PROG"
 
 if strings -a "$OUT/$PROG" | grep -E -q "/Users/|/var/folders/|/private/var/|$WORK"; then
   echo "build-helpers: $PROG still holds a local path:" >&2
@@ -171,7 +182,7 @@ fi
   echo "clang: $(clang --version | head -1)"
   echo "macos: $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
   echo "cmake: $(cmake --version 2>/dev/null | head -1)"
-  echo "strip: strip -S"
+  echo "strip: strip -S, then LC_UUID from content (fix-uuid.py), ad-hoc signed as $PROG"
   echo "sha256: $(shasum -a 256 "$OUT/$PROG" | awk '{print $1}')"
 } > "$OUT/$PROG.versions"
 

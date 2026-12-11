@@ -19,11 +19,34 @@ on the owner's Mac each was built twice, in `~/zecky-build-A` and
 `~/zecky-build-B` (arti also in `~/zecky-build-C`), and the builds gave the same file. Those files are the
 pins in `GoMax/bin.sha256`, `GoMax/arti.sha256` and `ZeckyLockIt/GoMaxNode.swift`.
 
-| Program | Source | Rust | SHA-256 (after `strip -S`) |
+| Program | Source | Rust | SHA-256 (after `strip -S` and `fix-uuid.py`) |
 |---|---|---|---|
-| zakurad 1.9.1 | zakura-core/zakura `b685f9be014e4709a99df7ac52dab2508569efb6`, `--features sprout` | 1.100.1 (`20ddd017`) | `9bf5a7e28b73fff8086240b63941b732a86eaf7ca73fd04c23c185ef1bfc3ac2` (built twice, two folders, same file, 8 Dec 2026) |
-| zainod | zingolabs/zaino `aaf8122a703704e05147d984f08ff82c789860ad` + `GoMax/zaino-patches/` | 1.96.0 (`ac68faa2`) | `7f36b245a2c0bb1f61ea56298d23bb1d3c040b68b2ca50cdbbccbf6d54652509` |
-| arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `a2bb29d5c40f91c6b67034e88cfba8f97b3cd4250d3a2a28d0ea05c0634ec5f6` |
+| zakurad 1.9.3 | zakura-core/zakura `99d73e90c2566bc3f414b837f81979f76605966b`, `--features sprout` | 1.100.1 (`20ddd017`) | `9c2f2e5ba9155701188e2afea51e9f0101a24eb857457673c5e499a5e4679fdb` |
+| zainod | zingolabs/zaino `aaf8122a703704e05147d984f08ff82c789860ad` + `GoMax/zaino-patches/` | 1.96.0 (`ac68faa2`) | `99700add08aa48df0994d0d7569eda7b2e54d014650538385502b4cd5c84f915` |
+| arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `e95b62e6b6be3c0e88c9dd4d2fd64a46b6d163bffaa8b8ff98e495cde6bb29b9` |
+
+All three built 11 Dec 2026 in `~/zb21` and in
+`~/zecky-build-21-second-folder` (4 and 28 characters): the same files.
+
+### Any folder, any user name (11 Dec 2026)
+
+Before, the same code built in a folder of another length gave another
+SHA-256. Compared byte for byte, two zakurad 1.9.3 builds (folders of 11
+and 23 characters) differed in 48 bytes only: the 16-byte `LC_UUID`, which
+Apple's linker derives from the link including object file paths (their
+length follows the build folder and the user name's home folder), and the
+32-byte hash of the first page in the linker's ad-hoc signature, which holds
+that UUID. Code and data were the same. The earlier pins were only compared
+in folders of equal length (`zecky-build-A`, `-B`), so a rebuild elsewhere
+would not have matched: the claim above held for those folders only.
+`ld -reproducible` did not change it. Now `build-helpers.sh`, after
+`strip -S`, removes the signature, sets `LC_UUID` from the program's own
+content (`scripts/fix-uuid.py`: UUID zeroed, file hashed, the first 16 bytes
+of that SHA-256 as UUID), and signs ad-hoc again under the program's name.
+Tested: three zakurad builds in folders of 3, 15 and 37 characters, then all
+three programs in two folders: one SHA-256 each. `gomax-helpers.sh`'s own
+`strip -S` leaves these files unchanged (the pins equal the builds). Not
+yet tried under another user name or on a second Mac.
 
 Built with Xcode 27.2 (27B52), Apple clang 21.0.0, macOS 27.2.1, cmake
 4.4.5. Rebuilding: `scripts/build-helpers.sh zakurad|zainod|arti <empty folder>`
