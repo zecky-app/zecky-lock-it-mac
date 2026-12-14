@@ -2,6 +2,22 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 22 (0.2.0, 14 Dec 2026, node update)
+
+- **Go Max node: Zakura 1.10.0** (was 1.9.3). Its stop moves to block
+  3,728,739 (about 29 Dec), so Go Max no longer stops on 15 Dec. 1.10.0
+  schedules NU8 on Mainnet at block 3,685,000 (about 17 Dec, 04:15
+  Amsterdam), the same height as librustzcash's zcash_protocol 0.12.0.
+  Same database format as 1.9.3 (no upgrade step). Built twice in folders
+  of different lengths to the same file (`b56ca072…`). Zaino unchanged:
+  tested on a copy of the owner's Go Max data, it serves the wallet with
+  1.10.0. Whether Zaino serves blocks after NU8 is being tested on testnet.
+- **After NU8, sending waits** until Lock it's engine knows NU8 (the
+  librustzcash wallet crates have no NU8 release yet). Receiving keeps
+  working. The message names the block: "The Zcash network upgrades to NU8
+  at block 3,685,000. …" when Go Max knows it (unit tests; on Mainnet
+  only from NU8 on).
+
 ## Build 21 (0.2.0, 11 Dec 2026)
 
 - **Go Max node: Zakura 1.9.3** (was 1.9.1). Its stop stays at block

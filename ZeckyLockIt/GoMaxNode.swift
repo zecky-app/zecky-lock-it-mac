@@ -1455,7 +1455,7 @@ enum NestedCode {
 
     // BEGIN PINS (written by scripts/nested-code-pins.py; do not edit by hand)
     static let pins: [String: [String: String]] = [
-        "zakurad": ["16777228.0": "0476260cc49c98c852c0ef6157d6f2e76649e9311f751cea26bb373c7edcb228"],
+        "zakurad": ["16777228.0": "d2f1fecf9da0443b8a60664efb839dda37d7eedae5a3dda5aa93afb175046a38"],
         "zainod": ["16777228.0": "64c058c04df2d113157b066638558154528cdf19dca532c8b751e5f0788972a5"],
         "arti": ["16777228.0": "ede6623c61705ad1e80ca0479a35879a36c7f29a8950d5bad788a320a4a78043"],
         "libswiftCompatibilitySpan.dylib": ["16777223.3": "caf0463800549bc81a701e630bcf142b13cb48e8bf68de473ec1a2aeaa066ba8", "16777228.0": "2c56698ead38721029ec5fe479e2887c3c0ae3a1b4d9e7ccd1c74cf83f3a28b9", "16777228.2147483650": "7d3987a13a2058d94c768e2b93e75fea8695d5bdaba38ad92403a84875634958"],
