@@ -90,44 +90,34 @@ enum GoMaxConfig {
         """
     }
 
-    /// Zaino's settings, the same shape as Rock it's on Umbrel.
+    /// Zaino's settings (0.12.0 layout): the node's JSON-RPC, no store of its own.
     static func zaino(dataDir: String) -> String {
         """
         # Written by Zecky Lock it (Go Max). Edits are overwritten.
+        # Zaino 0.12.0 (umbriel-sys/zaino): an unknown key is refused at start.
 
-        backend = "rpc"
         network = "Mainnet"
-        # No index of its own: every read goes to the node. Lock it can connect
-        # as soon as the node is at the tip.
-        ephemeral_finalised_state = true
 
-        [grpc_settings]
-        listen_address = "\(host):\(zainoPort)"
+        [validator]
+        # The node's JSON-RPC alone: Zaino does not read Zakura's database.
+        kind = "zcash_rpc"
+        rpc_address = "\(host):\(rpcPort)"
+        # The node has no password on this Mac: no credentials are sent.
 
-        [validator_settings]
-        validator_jsonrpc_listen_address = "\(host):\(rpcPort)"
-        # The node has no password on this Mac; Zaino ignores these.
-        validator_user = "xxxxxx"
-        validator_password = "xxxxxx"
+        [indexes]
+        # No index of its own: every read goes to the node, which keeps only
+        # recent blocks. Lock it can connect as soon as the node is at the tip.
+        set = "empty"
 
-        [service]
-        timeout = 30
-        channel_size = 32
-
-        [storage.cache]
-        capacity = 10000
-        shard_power = 4
-
-        [storage.database]
+        [persistence]
         path = \(tomlString(dataDir))
-        size = 200
-        # Memory budgets in GB for building an index; unused in ephemeral mode,
-        # kept small so they never surprise a laptop.
-        sync_write_batch_size = 2
-        accumulator_rebuild_memory_size = 1
-        sync_checkpoint_interval = 120
 
-        [mempool]
+        [serve]
+        stream_timeout_secs = 30
+        stream_channel_size = 32
+
+        [serve.grpc]
+        listen_address = "\(host):\(zainoPort)"
 
         """
     }

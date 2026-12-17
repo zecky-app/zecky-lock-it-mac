@@ -1,22 +1,21 @@
 # Zaino patches for Go Max
 
-The two patches applied to Zaino before `zainod` is built for Go Max. They
-are the same files as in Zecky Rock it (`zaino/patches/`), kept here so Lock
-it's source holds everything it ships.
+The patches applied to Zaino before `zainod` is built for Go Max
+(`scripts/build-helpers.sh zainod`, which checks `SHA256SUMS` first).
 
-- Upstream: https://github.com/zingolabs/zaino (Apache-2.0, ZingoLabs)
-- Base: branch `feat/nu7`, commit `aaf8122a703704e05147d984f08ff82c789860ad`
-  (Zaino 0.10.2 stops before NU7; NU7 support is not released yet)
-- Checked 30 Nov 2026: both apply cleanly to that commit (`git apply --check`).
+- Upstream: https://github.com/umbriel-sys/zaino (Apache-2.0, Zingo Labs and
+  Umbriel Systems)
+- Base: tag `zainod-0.12.0`, commit `daf93adb955dee6ad62e40df4d5da5a32a72d161`
+  (16 Dec 2026)
 - `SHA256SUMS`: `shasum -a 256 -c SHA256SUMS` in this folder.
 
 | Patch | What it changes | Reported upstream |
 |---|---|---|
-| 0001-subtree-roots-without-block-lookups | Subtree roots without a block download per root. Leaves `completing_block_hash` empty, which ECC-SDK wallets do not use, so it is not a general fix. | zingolabs/zaino#1665 |
-| 0002-treestate-by-height-from-node | A tree state by height is asked straight from the node (one `z_gettreestate`). | zingolabs/zaino#1673 |
+| 0001-macos-drop-cache-noop | Zaino 0.12.0 does not compile on macOS: `drop_cache` calls `rustix::fs::fadvise`, which rustix leaves out on Apple platforms (build error, 17 Dec 2026). On Apple platforms the hint is skipped; nothing read or written changes. Other platforms keep the released code. Still on Umbriel's `dev` branch (2a962a5, 16 Dec). | Not yet |
+| 0002-skip-unserved-side-tips | Zaino 0.12.0 never served wallets with Go Max's node: at start it seeds the "side tips" the node lists (abandoned forks), and Zakura lists one whose block it no longer serves ("validator lists the tip … but does not serve it", retried forever; 17 Dec 2026, after NU8). Such a tip is now skipped. Seeding only remembers forks for a later reorg; the best chain is unaffected. | Not yet |
 
-Zingo is working on this part of Zaino on branches not merged yet (Oct 2026,
-from reading their commit history). These patches go as soon as a Zaino
-release has their fix.
+Each patch goes as soon as a Zaino release has its fix.
 
-Built by `scripts/build-helpers.sh zainod`.
+`retired-zingolabs/`: the two Rock it patches for Zingo Labs' Zaino
+(`feat/nu7` at `aaf8122`), used up to build 22. Not applied any more; Zaino
+0.12.0 is a new code base, and its "empty" index set asks the node directly.

@@ -2,6 +2,45 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 23 (0.2.0, 17 Dec 2026, NU8 update)
+
+- **Sending works again on NU8.** The engine moved to the NU8 releases of
+  librustzcash (zcash_client_backend 0.26.0, zcash_client_sqlite 0.24.0,
+  zcash_protocol 0.12.1, 17 Dec 2026): engine commit `9c06295` (branch
+  `nu8`), Mac library `df7b546a…`, header unchanged. It signs for NU8
+  (0x42E13092) from block 3,685,000; the self-test and About check it.
+  Go Max's Zaino served all 11 blocks of a range at the tip past NU8
+  (grpcurl, 17 Dec), and Lock it moved to the node by itself.
+  All 139 engine tests pass on the owner's Mac. Tested on Mainnet after
+  NU8 (17 Dec): synced past 3,685,000, sent 0.001 ZEC and it confirmed.
+- **The wallet database upgrades once, one way,** on the first start
+  (zcash_client_sqlite 0.24). Build 22 and older cannot open it afterwards;
+  the 24 words restore it in any version.
+- **NU8 in the app:** the network card says "NU8 since block 3,685,000";
+  How Zecky works says Lock it runs on NU8 (the old "if the network
+  upgrades to NU8 before Lock it is updated" text is gone).
+- Not in this build: post-quantum transparent addresses (Bonsai). Lock it
+  does not create them; the engine treats only legacy transparent
+  receivers as addresses.
+- **Go Max wallet server: Zaino 0.12.0** (was Zingo Labs' `feat/nu7`
+  branch at `aaf8122` with two Rock it patches). Zaino moved to Umbriel
+  Systems (github.com/umbriel-sys/zaino); 0.12.0 (16 Dec 2026) knows NU8.
+  The old one refused a chain past NU8 (tested 16 Dec on public testnet
+  with Zakura 1.10.0: "upgrade Zaino"). Built from the release with two
+  small patches of our own: 0.12.0 does not compile on macOS (a Linux-only
+  cache hint, skipped on Macs; nothing read or written changes), and it
+  never started serving with our node (an abandoned fork's tip that the
+  node lists but no longer serves is now skipped). The two Rock it patches
+  are gone. It still stores nothing and asks the node for
+  every read (`indexes.set = "empty"`, through the node's JSON-RPC).
+- Go Max node stays on **Zakura 1.10.0**: 1.10.1 (15 Dec) is a pre-release.
+- **Acknowledgements** name Zaino 0.12.0 and Zakura 1.10.0 (they still
+  said Zakura 1.9.1).
+- **Reproducible helpers under Xcode 27.3:** zakurad `19c8b58a…`, zainod
+  `048c3981…`, arti `9acf17fd…`, each the same file from two folders.
+  zainod's build now takes the source commit's time (`SOURCE_DATE_EPOCH`):
+  its mimalloc wrote the build time into the program.
+
 ## Build 22 (0.2.0, 14 Dec 2026, node update)
 
 - **Go Max node: Zakura 1.10.0** (was 1.9.3). Its stop moves to block

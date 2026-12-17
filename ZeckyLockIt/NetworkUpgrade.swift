@@ -7,6 +7,8 @@ import ZcashLightClientKit
 enum NetworkUpgrade {
     static let blossomHeight = 653_600
     static let nu7Height = 3_543_405
+    /// NU8 on Mainnet (zcash_protocol 0.12, active since 17 Dec 2026).
+    static let nu8Height = 3_685_000
 
     /// Whether this build's engine builds NU7 transactions. True since the
     /// Zecky engine v4.0.0-zecky.2 (now v4.0.0-zecky.5), checked at every build

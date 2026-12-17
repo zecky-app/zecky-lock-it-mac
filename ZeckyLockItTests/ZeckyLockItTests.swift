@@ -417,7 +417,9 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(NetworkUpgrade.engineKnowsNU7, "this build runs the Zecky engine with NU7")
         XCTAssertEqual(WalletSelfTest.engineBranch(at: 3_543_404), 0x37A5_165B, "NU6.3 (Ironwood) the block before")
         XCTAssertEqual(WalletSelfTest.engineBranch(at: 3_543_405), 0x7719_0AD9, "NU7 from its activation")
-        XCTAssertEqual(WalletSelfTest.engineBranch(at: 4_000_000), 0x7719_0AD9)
+        XCTAssertEqual(WalletSelfTest.engineBranch(at: 3_684_999), 0x7719_0AD9, "NU7 the block before NU8")
+        XCTAssertEqual(WalletSelfTest.engineBranch(at: 3_685_000), 0x42E1_3092, "NU8 from its activation")
+        XCTAssertEqual(WalletSelfTest.engineBranch(at: 4_000_000), 0x42E1_3092)
         XCTAssertFalse(NetworkUpgrade.releasesPaused(networkHeight: 3_543_364))
         XCTAssertFalse(NetworkUpgrade.releasesPaused(networkHeight: 3_600_000))
         XCTAssertNoThrow(try NetworkUpgrade.checkReleases(networkHeight: 3_600_000))
@@ -987,8 +989,13 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertFalse(zakura.contains("[::]"))
         let zaino = GoMaxConfig.zaino(dataDir: "/tmp/zaino")
         XCTAssertTrue(zaino.contains(#"listen_address = "127.0.0.1:8137""#))
-        XCTAssertTrue(zaino.contains(#"validator_jsonrpc_listen_address = "127.0.0.1:8232""#))
-        XCTAssertTrue(zaino.contains("ephemeral_finalised_state = true"))
+        XCTAssertTrue(zaino.contains(#"rpc_address = "127.0.0.1:8232""#))
+        XCTAssertTrue(zaino.contains(#"kind = "zcash_rpc""#))
+        XCTAssertTrue(zaino.contains(#"set = "empty""#))
+        XCTAssertTrue(zaino.contains(#"path = "/tmp/zaino""#))
+        // Zaino 0.12.0 refuses the 0.10 layout's keys.
+        XCTAssertFalse(zaino.contains("ephemeral_finalised_state"))
+        XCTAssertFalse(zaino.contains("validator_settings"))
         XCTAssertFalse(zaino.contains("0.0.0.0"))
     }
 

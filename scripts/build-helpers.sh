@@ -78,16 +78,16 @@ fi
 case "$PROG" in
   zakurad)
     REPO=https://github.com/zakura-core/zakura
-    COMMIT=01625f5a6801f764e83125d24d3645422e7009b1   # v1.10.0
+    COMMIT=01625f5a6801f764e83125d24d3645422e7009b1   # v1.10.0 (1.10.1 is a pre-release)
     RUST=1.100.1
     ARGS=(-p zakura --bin zakurad --features sprout)
     EXTRA_CXX=""
     ;;
   zainod)
-    REPO=https://github.com/zingolabs/zaino
-    COMMIT=aaf8122a703704e05147d984f08ff82c789860ad   # feat/nu7
+    REPO=https://github.com/umbriel-sys/zaino
+    COMMIT=daf93adb955dee6ad62e40df4d5da5a32a72d161   # zainod-0.12.0 + GoMax/zaino-patches
     RUST=1.96.0                                        # its rust-toolchain.toml
-    ARGS=(--bin zainod)
+    ARGS=(-p zainod --bin zainod)
     EXTRA_CXX="-include cstdint"                       # its .cargo/config.toml
     ;;
   arti)
@@ -128,9 +128,13 @@ git -C "$SRC" checkout -q FETCH_HEAD
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$COMMIT" ] || { echo "build-helpers: wrong commit." >&2; exit 1; }
 
 if [ "$PROG" = zainod ]; then
+  # Zaino 0.12.0 plus one patch so it compiles on macOS (GoMax/zaino-patches/
+  # README.md). Exactly the patches listed in SHA256SUMS are applied.
   ( cd "$ROOT/GoMax/zaino-patches" && shasum -a 256 -c SHA256SUMS >/dev/null ) || {
     echo "build-helpers: GoMax/zaino-patches does not match SHA256SUMS." >&2; exit 1; }
-  git -C "$SRC" apply "$ROOT"/GoMax/zaino-patches/*.patch
+  while read -r _ name; do
+    git -C "$SRC" apply "$ROOT/GoMax/zaino-patches/$name"
+  done < "$ROOT/GoMax/zaino-patches/SHA256SUMS"
   PATCHES="$(cat "$ROOT/GoMax/zaino-patches/SHA256SUMS")"
 fi
 fi
@@ -144,6 +148,16 @@ export CFLAGS="$CMAP"
 export CXXFLAGS="$CMAP${EXTRA_CXX:+ $EXTRA_CXX}"
 export CARGO_TARGET_DIR="$TARGET"
 export ZERO_AR_DATE=1
+# C code can write its compile time into the program (__DATE__/__TIME__): Zaino
+# 0.12.0's mimalloc does ("built on Dec 17 2026, 12:52:01"), so two builds
+# differed by that alone (17 Dec 2026). The compiler takes the time from
+# SOURCE_DATE_EPOCH instead: the source commit's own time, the same for
+# everyone. Only for zainod: zakurad and arti already reproduce without it,
+# and their pins were made without it.
+if [ "$PROG" = zainod ]; then
+  SOURCE_DATE_EPOCH="$(git -C "$SRC" log -1 --format=%ct)"
+  export SOURCE_DATE_EPOCH
+fi
 unset CARGO_BUILD_RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
 
 mkdir -p "$OUT"
@@ -182,6 +196,7 @@ fi
   echo "clang: $(clang --version | head -1)"
   echo "macos: $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
   echo "cmake: $(cmake --version 2>/dev/null | head -1)"
+  [ -n "${SOURCE_DATE_EPOCH:-}" ] && echo "source_date_epoch: $SOURCE_DATE_EPOCH"
   echo "strip: strip -S, then LC_UUID from content (fix-uuid.py), ad-hoc signed as $PROG"
   echo "sha256: $(shasum -a 256 "$OUT/$PROG" | awk '{print $1}')"
 } > "$OUT/$PROG.versions"

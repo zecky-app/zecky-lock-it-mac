@@ -56,7 +56,13 @@ enum WalletSelfTest {
                   engineBranch(at: NetworkUpgrade.nu7Height) == 0x7719_0AD9 else {
                 return "Wallet: the engine does not know NU7"
             }
-            return "Wallet: OK (BIP39 vectors, new phrases, birthdays, NU7)"
+            // And NU8 from its mainnet activation (engine 9c06295, 17 Dec 2026):
+            // NU7 at the block before, NU8 (0x42E13092) from 3,685,000.
+            guard engineBranch(at: NetworkUpgrade.nu8Height - 1) == 0x7719_0AD9,
+                  engineBranch(at: NetworkUpgrade.nu8Height) == 0x42E1_3092 else {
+                return "Wallet: the engine does not know NU8"
+            }
+            return "Wallet: OK (BIP39 vectors, new phrases, birthdays, NU7, NU8)"
         } catch {
             return "Wallet: \(error)"
         }

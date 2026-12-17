@@ -27,10 +27,17 @@ set -euo pipefail
 # tip (Ztreamer refuses such ranges; Bonsai, 10 Dec 2026).
 # Then 39a0715 (Swift only): an onion server fails closed without the app's
 # Tor gateway; the onion name is never handed to the system (11 Dec 2026).
-ENGINE_TAG="v4.0.0-zecky.5 + onion-socks"
-ENGINE_COMMIT="39a071503f05cf8532f073aa34cf3d161e4b241a"
+# Then 9c06295 (17 Dec 2026, branch nu8): the NU8 releases of librustzcash
+# (zcash_client_backend 0.26.0, zcash_client_sqlite 0.24.0, zcash_protocol
+# 0.12.1 and the crates that go with them). The Rust library changes; the
+# header (zcashlc.h) is byte for byte the same. Built with `make ffi-all` on
+# the owner's Mac (Xcode 27.3) and placed in LocalPackages by hand: there is
+# no release file for it yet, so Package.swift still names the zecky.5 one
+# (only checked as text here; LocalPackages is what the build uses).
+ENGINE_TAG="v4.0.0-zecky.5 + onion-socks + nu8"
+ENGINE_COMMIT="9c06295b0e00277f7ffce095c13fadea3f860b34"
 SWIFTPM_ZIP_SHA256="35a3e6829555d4a3f5a5b0aafea5577318e8f81d8b27ec6a2de98ce76ba15a7c"
-MAC_LIB_SHA256="ec88e07329e28e5b691b389d79631e88b91aadf19f54b14416c353dfef3079fa"
+MAC_LIB_SHA256="df7b546a50fd6aabb44727914f91a19a6ccb05f58c52b060a958d5a88dc58648"
 HEADER_SHA256="1d9cada2baa1c0f3c7f8035422e1feecd9f0bd696ce7b07ea686313d2844a2dc"
 
 ROOT="${PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"

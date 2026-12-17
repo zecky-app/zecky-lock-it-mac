@@ -21,9 +21,9 @@ pins in `GoMax/bin.sha256`, `GoMax/arti.sha256` and `ZeckyLockIt/GoMaxNode.swift
 
 | Program | Source | Rust | SHA-256 (after `strip -S` and `fix-uuid.py`) |
 |---|---|---|---|
-| zakurad 1.9.3 | zakura-core/zakura `99d73e90c2566bc3f414b837f81979f76605966b`, `--features sprout` | 1.100.1 (`20ddd017`) | `9c2f2e5ba9155701188e2afea51e9f0101a24eb857457673c5e499a5e4679fdb` |
-| zainod | zingolabs/zaino `aaf8122a703704e05147d984f08ff82c789860ad` + `GoMax/zaino-patches/` | 1.96.0 (`ac68faa2`) | `99700add08aa48df0994d0d7569eda7b2e54d014650538385502b4cd5c84f915` |
-| arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `e95b62e6b6be3c0e88c9dd4d2fd64a46b6d163bffaa8b8ff98e495cde6bb29b9` |
+| zakurad 1.10.0 | zakura-core/zakura `01625f5a6801f764e83125d24d3645422e7009b1`, `--features sprout` | 1.100.1 (`20ddd017`), Xcode 27.3 | `19c8b58aeb4112ce48b5eeef4dc07e10b5219e9a2c238b09b8109f7d0630a377` |
+| zainod | umbriel-sys/zaino `daf93adb955dee6ad62e40df4d5da5a32a72d161` (zainod-0.12.0) + `GoMax/zaino-patches/` (macOS build fix, side tips), `SOURCE_DATE_EPOCH` = commit time | 1.96.0 (`ac68faa2`) | `048c39819a3f828333ef73793abb692d80b3f798e8b1e27710abec7f96918c2a` (Xcode 27.3, two folders) |
+| arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `9acf17fd4acf3b9f1ca56cd2358932faaed3e438c655b2f76e39b12fd943bfc8` (Xcode 27.3, two folders) |
 
 All three built 11 Dec 2026 in `~/zb21` and in
 `~/zecky-build-21-second-folder` (4 and 28 characters): the same files.

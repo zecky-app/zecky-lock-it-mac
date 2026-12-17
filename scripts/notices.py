@@ -27,13 +27,13 @@ def read(name):
 
 def go_max():
     """The two programs Go Max ships inside the app (Contents/MacOS)."""
-    return ["## Go Max: Zakura (zakurad) 1.9.1", "",
-            "The Zcash node inside Go Max is Zakura 1.9.1 (github.com/zakura-core/zakura), a fork of the Zcash Foundation's Zebra, "
+    return ["## Go Max: Zakura (zakurad) 1.10.0", "",
+            "The Zcash node inside Go Max is Zakura 1.10.0 (github.com/zakura-core/zakura), a fork of the Zcash Foundation's Zebra, "
             "built from source and unchanged. Licensed under MIT OR Apache-2.0, at your option:", "",
             "```", read("zakura-LICENSE-MIT").strip(), "```", "", "```", read("zakura-LICENSE-APACHE").strip(), "```", "",
             "## Go Max: Zaino (zainod)", "",
-            "The light-wallet server inside Go Max is Zaino by Zingo Labs (github.com/zingolabs/zaino), branch feat/nu7 at aaf8122, "
-            "built from source with two small changes made for Rock it. Licensed under the Apache License, Version 2.0 "
+            "The light-wallet server inside Go Max is Zaino 0.12.0 by Zingo Labs and Umbriel Systems (github.com/umbriel-sys/zaino), "
+            "built from source with two small changes: one so it builds on macOS, one so it starts with Go Max's node. Licensed under the Apache License, Version 2.0 "
             "(full text in the Zakura section above):", "",
             "```", read("zaino-LICENSE").strip("\n"), "```", "",
             "Both programs are built with their Rust dependencies, each under its own open-source license; every crate is listed in "

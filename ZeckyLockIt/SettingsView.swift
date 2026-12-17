@@ -924,8 +924,9 @@ struct SettingsView: View {
                     .buttonStyle(.plain).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.gold)
                 if showTechnical {
                     VStack(spacing: 6) {
-                        aboutLine("Engine", "v4.0.0-zecky.5 + Tor sending, onion servers · commit 39a0715")
-                        aboutLine("Engine fingerprint (Mac)", "ec88e073…3079fa")
+                        aboutLine("Engine", "v4.0.0-zecky.5 + Tor sending, onion servers, NU8 · commit 9c06295")
+                        aboutLine("Engine fingerprint (Mac)", "df7b546a…dc58648")
+                        aboutLine("NU8 check", WalletSelfTest.engineBranch(at: NetworkUpgrade.nu8Height) == 0x42E1_3092 ? "Signs for NU8 (0x42E13092)" : "Does not know NU8")
                         aboutLine("NU7 check", WalletSelfTest.engineBranch(at: NetworkUpgrade.nu7Height) == 0x7719_0AD9 ? "Signs for NU7 (0x77190AD9)" : "Does not know NU7")
                         #if ZECKY_TESTNET
                         aboutLine("Testnet branch at tip", model.engine.testnetBranchLine)
@@ -1393,7 +1394,7 @@ struct HowItWorks: View {
             "Nothing leaves without a receipt first: who receives what, the network fee and what stays locked. A payment cannot be reversed once sent.",
         ], more: [
             "Zcash you receive can be used after 10 confirmations, your own change after 3. A block comes about every 25 seconds since the NU7 upgrade.",
-            "If the Zcash network upgrades to NU8 before Lock it is updated, Lock it keeps syncing and receiving, and sending waits until you update. Only NU8 is accepted this way; any other upgrade Lock it does not know stops syncing.",
+            "Lock it runs on NU8, the Zcash network upgrade at block 3,685,000 (17 December 2026): syncing, receiving and sending all work on it. A later upgrade that Lock it does not know yet stops syncing until you update Lock it; your Zcash stays safe meanwhile.",
             "A payment that could not be delivered is tried again for about 50 minutes (120 blocks), while Lock it is open and this Mac is awake; if the network still has not accepted it, it is cancelled and nothing leaves the lock. Do not send it again meanwhile.",
             "Include the network fee in the amount, and the receiver gets the amount minus the fee. Max sends everything that can be used, minus exactly the fee.",
             "Sending to a transparent address is public: its amount and destination. A private note only goes to a shielded address.",
@@ -1479,7 +1480,7 @@ struct HowItWorks: View {
             "Your history (amounts and dates, never the words) is kept in Lock it's own protected folder and left out of Time Machine. Keep FileVault on so the whole disk is encrypted as well.",
             "Lock it uses the camera only while you scan a code; the green light shows it, and you can take camera access away in System Settings.",
         ], more: [
-            "Keys, proofs, signatures and payments are made by librustzcash, the Zcash developers' own core (NU7 releases), not by Lock it. The Zecky engine only connects Lock it to it: release v4.0.0-zecky.5, the same as Lock it for iPhone. Every build checks the engine's commit and fingerprint, and the app checks that it signs for NU7.",
+            "Keys, proofs, signatures and payments are made by librustzcash, the Zcash developers' own core (NU8 releases of 17 December 2026), not by Lock it. The Zecky engine only connects Lock it to it: release v4.0.0-zecky.5 with the NU8 update. Every build checks the engine's commit and fingerprint, and the app checks that it signs for NU7 and NU8.",
             "The Zcash parameter files (about 50 MB) are inside the app, checked against the Zcash developers' published fingerprints. Lock it never downloads them.",
         ]),
         Chapter(title: "What Zecky never does", icon: "hand.raised", summary: "No account, no tracking.", essentials: [
@@ -1573,7 +1574,7 @@ struct AcknowledgementsSheet: View {
     }
 }
 
-/// "ZCASH NETWORK · Block 3,551,141 · A block every 25 seconds, since NU7",
+/// "ZCASH NETWORK · Block 3,685,602 · NU8 since block 3,685,000 · a block every 25 seconds",
 /// as the iPhone's Settings opens. The number moves with each new block.
 private struct NetworkCard: View {
     @ObservedObject var engine: WalletEngine
@@ -1586,7 +1587,8 @@ private struct NetworkCard: View {
                 .font(Theme.serif(28, weight: .medium)).foregroundStyle(Theme.text)
                 .monospacedDigit()
             if height > 0 {
-                Text(height >= NetworkUpgrade.nu7Height ? "A block every 25 seconds, since NU7" : "A block every 75 seconds")
+                Text(height >= NetworkUpgrade.nu8Height ? "NU8 since block 3,685,000 · a block every 25 seconds"
+                     : height >= NetworkUpgrade.nu7Height ? "A block every 25 seconds, since NU7" : "A block every 75 seconds")
                     .font(Theme.text(12)).foregroundStyle(Theme.muted)
             }
         }
