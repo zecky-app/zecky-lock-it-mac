@@ -1,50 +1,42 @@
 # Build list: what is still open
 
-Updated 17 Dec 2026, with build 23 in progress. Built and tested items leave the list;
+Updated 17 Dec 2026, with build 23. Built and tested items leave the list;
 what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## December
 
-- **NU8 is live on Mainnet since block 3,685,000 (17 Dec, early morning).**
-  Seen on the owner's Mac, build 22: the safety net works on Mainnet. The
-  engine passed the NU8 branch check and scanned the batch across NU8
-  (3,684,924–3,685,024) without errors; Lock it is up to date on
-  eu.zec.rocks. zec.rocks and eu.zec.rocks run lightwalletd 0.7.0 on Zebra
-  8.0.0, branch `42e13092`; both served blocks 3,684,990–3,685,010 in
-  under 0.3 s (grpcurl, 17 Dec). Go Max stopped: its Zaino refuses a chain
-  past NU8 ("the light-wallet server keeps stopping"); Lock it fell back to
-  the public server by itself.
-  Left:
-  - **Sending after NU8.** Waiting for zcash_client_backend and
-    zcash_client_sqlite with NU8 (zcash_protocol 0.12.0, zcash_primitives
-    0.32.0, zcash_keys 0.18.0, orchard 0.17.0 are out, 14 Dec). Then: engine
-    on the final crates, a real send on Bonsai after NU8, build 23.
-  - **Go Max after NU8: build 23.** Zaino 0.12.0 (umbriel-sys/zaino, tag
-    `zainod-0.12.0`, 16 Dec; Zaino moved from Zingo Labs to Umbriel
-    Systems) knows NU8. Settings rewritten for its layout (`kind =
-    "zcash_rpc"`, `indexes.set = "empty"`). It does not compile on macOS
-    as released (`fadvise`, Linux-only): our patch
-    `GoMax/zaino-patches/0001-macos-drop-cache-noop.patch`. Zakura stays
-    1.10.0. Left: build all three helpers twice under Xcode 27.3, new pins,
-    ⌘U, Go Max on the owner's Mac past 3,685,000, Genuine node, wallet on
-    its own node again. Whether more Linux-only spots follow the first:
-    needs check (the compiler stopped at the first). Subtree roots ask the
-    node one block hash per subtree (about 1,100): speed on Go Max needs
-    check. Report the macOS build error upstream (owner posts).
-  - **Stuck sync in a long-running Lock it (17 Dec).** The TestFlight copy,
-    open all night, stopped at 3,684,915 with "RPC timed out before
-    completing" (6:24, 7:23, 7:27, 8:26) while both servers answered fast;
-    quitting and opening Lock it again cleared it. Most likely the Mac
-    slept in the middle of a sync (about 03:40); not proven. Needs a look
-    at the engine's block stream after sleep, and "quit and open again" as
-    the first answer to a stuck report meanwhile.
-  - The engine logs about 200 lines at ERROR for transparent-address
-    lookups during a normal sync (Debug log, 17 Dec); sync completes. Looks
-    like loud request logging, not failures: needs check.
-  - NU8 phase 1 (the height from the node and a server quorum) can stay
-    off: the height is now in zcash_protocol 0.12.0.
-  - Engine, Mac, iPhone, Android, Windows and Rock it all need the NU8
-    engine; notes sent to each chat.
+- **NU8: done in build 23 (17 Dec 2026, commit `1c711d4`, TestFlight).**
+  Engine on the librustzcash NU8 releases (zecky-engine branch `nu8`,
+  `9c06295`, 139 tests green): synced past 3,685,000 and a 0.001 ZEC send
+  confirmed on Mainnet. Go Max on Zaino 0.12.0 with two patches (macOS
+  build; side tips) and Zakura 1.10.0: Lock it reads from its own node
+  again, Genuine node on. Left:
+  - **Stuck sync in a long-running Lock it (17 Dec, build 22).** Open all
+    night, it stopped at 3,684,915 with "RPC timed out before completing"
+    (6:24, 7:23, 7:27, 8:26) while zec.rocks and eu.zec.rocks served the
+    same blocks in under 0.3 s; quitting and opening Lock it cleared it.
+    Most likely the Mac slept in the middle of a sync (about 03:40); not
+    proven. Look at the engine's block stream after sleep. Meanwhile "quit
+    and open again" is the first answer to a stuck report.
+  - **ERROR lines in the engine log:** about 200 for transparent-address
+    lookups during a normal sync (Debug log, 17 Dec, build 22's engine);
+    sync completes. Looks like loud request logging, not failures: needs
+    check on the NU8 engine too.
+  - **Report both Zaino patches to Umbriel Systems** (owner posts): the
+    macOS build error (`fadvise`) and the unserved side tip
+    (`seed_side_tips`). Drop each patch once a release has its fix.
+  - **Go Max subtree roots:** Zaino 0.12.0 asks the node one block hash per
+    subtree (about 1,100); fine on the owner's Mac (switched in seconds),
+    speed on a slower Mac needs check.
+  - **Engine docs and release:** ZECKY.md NU8 section (still says
+    "Planned"), tag `v4.0.0-zecky.6` and its SwiftPM release file, then
+    `Package.swift`'s checksum and `docs/ENGINE.md` here. Until then
+    LocalPackages holds the `nu8` build, pinned by `check-engine.sh`.
+  - **The other apps need the NU8 engine:** Lock it iPhone and Android
+    (Onwards), Rock it, Lock it Windows (handover sent 17 Dec).
+  - NU8 phase 1 (height quorum) stays off: the engine knows NU8 now.
+  - Post-quantum transparent addresses (Bonsai, ZIP 333): not built in;
+    a later feature.
 - **Zakura's next stop: block 3,728,739, about 29 Dec.** 1.10.1 (15 Dec)
   is a pre-release (GitHub, checked 17 Dec): not shipped. Next node update with
   the release that moves the stop.
@@ -130,7 +122,7 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
-| 23 (in progress) | Zakura 1.10.0, rustc 1.100.1, rebuilt under Xcode 27.3, two folders of different length: same file `19c8b58a…` | Zaino 0.12.0 `daf93adb` + 2 patches (macOS build, side tips), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time (mimalloc wrote the build time; without it two folders differed), two folders: same file `048c3981…` | 2.8.0, rustc 1.100.0, rebuilt, two folders: same file `9acf17fd…` | 27.3 (27C47); the 27.2 pins no longer match (owner, 17 Dec) | needs check | needs check |
+| 23 (17 Dec 2026) | Zakura 1.10.0, rustc 1.100.1, rebuilt under Xcode 27.3, two folders of different length: same file `19c8b58a…` | Zaino 0.12.0 `daf93adb` + 2 patches (macOS build, side tips), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time (mimalloc wrote the build time; without it two folders differed), two folders: same file `048c3981…` | 2.8.0, rustc 1.100.0, rebuilt, two folders: same file `9acf17fd…` | 27.3 (27C47); the 27.2 pins no longer match (owner, 17 Dec) | needs check | needs check |
 | 22 (14 Dec 2026) | Zakura 1.10.0, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` with fix-uuid, two folders of different length: same file `b56ca072…` | as 21 | as 21 | 27.2 (27B52) | 27.2.1 | as 18 |
 | 21 (11 Dec 2026) | Zakura 1.9.3, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` with fix-uuid, same file in five folders `9c2f2e5b…` | rebuilt with fix-uuid, two folders: `99700add…` | rebuilt with fix-uuid, two folders: `e95b62e6…` | 27.2 (27B52) | 27.2.1 | as 18 |
 | 20 (8 Dec 2026) | Zakura 1.9.1, rustc 1.100.1 (`20ddd017`), `build-helpers.sh`, built twice: same file | as 17 | as 17 | 27.2 (27B52) | 27.2.1 | as 18 |
