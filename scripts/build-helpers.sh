@@ -78,7 +78,7 @@ fi
 case "$PROG" in
   zakurad)
     REPO=https://github.com/zakura-core/zakura
-    COMMIT=01625f5a6801f764e83125d24d3645422e7009b1   # v1.10.0 (1.10.1 is a pre-release)
+    COMMIT=7df154ade45dbe0f0f173d3c4ad4b96c97933aad   # v1.10.2 (17 Dec 2026)
     RUST=1.100.1
     ARGS=(-p zakura --bin zakurad --features sprout)
     EXTRA_CXX=""
@@ -92,9 +92,9 @@ case "$PROG" in
     ;;
   arti)
     # From crates.io, as published: cargo checks the crate against the
-    # crates.io index (sha256 34f021b3...b0d4 for arti 2.8.0) and --locked
+    # crates.io index (sha256 b82ab070...fd5a for arti 2.9.0) and --locked
     # uses the Cargo.lock inside it.
-    CRATE=arti@2.8.0
+    CRATE=arti@2.9.0
     RUST=1.100.0
     ARGS=(--features onion-service-cli-extra,onion-service-service)
     EXTRA_CXX=""

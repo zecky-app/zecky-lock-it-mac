@@ -2,7 +2,14 @@ import SwiftUI
 
 /// The numbers behind the sync details, kept free of UI so they are tested.
 enum SyncMath {
-    struct Problem: Equatable, Identifiable { let at: Date; let message: String; var id: Date { at } }
+    struct Problem: Equatable, Identifiable {
+        let at: Date
+        let message: String
+        /// The engine's own words behind a calm message such as "dropped",
+        /// shown small under it, so a report names the cause (18 Dec 2026).
+        var detail: String? = nil
+        var id: Date { at }
+    }
     struct Sample: Equatable { let at: Date; let height: Int }
 
     /// Newest first, at most 5; the same message again within a minute is
@@ -36,6 +43,17 @@ enum SyncMath {
                    options: [.regularExpression, .caseInsensitive]) != nil
     }
     static let droppedText = "The connection to the Zcash server dropped for a moment. Lock it is trying again by itself."
+
+    /// The engine's error as shown under a calm message: one line, at most
+    /// 240 characters, and any long run of letters and digits that holds a
+    /// digit (an address, a key, an onion name, a transaction id) replaced
+    /// by "…". The engine's own error names have no digits and stay
+    /// readable. Kept in memory only, like the rest of Recent problems.
+    static func engineWords(_ text: String) -> String {
+        let oneLine = text.components(separatedBy: .newlines).joined(separator: " ")
+        let masked = oneLine.replacingOccurrences(of: #"(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{24,}"#, with: "…", options: .regularExpression)
+        return masked.count > 240 ? String(masked.prefix(239)) + "…" : masked
+    }
     /// After this long without progress, another server is suggested.
     static let droppedPatience: TimeInterval = 180
 
@@ -219,8 +237,15 @@ struct SyncSheet: View {
                             HStack(alignment: .top, spacing: 12) {
                                 Text(p.at.formatted(date: .omitted, time: .shortened)).font(Theme.text(12)).foregroundStyle(Theme.muted)
                                     .frame(width: 54, alignment: .leading)
-                                Text(p.message).font(Theme.text(12)).foregroundStyle(Theme.text)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(p.message).font(Theme.text(12)).foregroundStyle(Theme.text)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    if let detail = p.detail {
+                                        Text(detail).font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.muted)
+                                            .textSelection(.enabled)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)

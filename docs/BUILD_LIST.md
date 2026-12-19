@@ -18,6 +18,28 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
     Most likely the Mac slept in the middle of a sync (about 03:40); not
     proven. Look at the engine's block stream after sleep. Meanwhile "quit
     and open again" is the first answer to a stuck report.
+  - **Build 25, first: "Up to date" while Go Max catches up (19 Dec).** After
+    a restart with Go Max on, Lock it stays on the node while the node
+    catches up (it was a day behind) and says "Up to date · Go Max" until
+    the node is at the tip; new payments show late. How Zecky works says
+    "Until the node is up to date, Lock it keeps using your server": only
+    true for older blocks (`GoMaxNode.swift:984-992`). Fix: while catching
+    up, read from the server, back to the node once ready. In every build
+    with Go Max; nothing is lost.
+  - **Connection dropped while on Go Max (18 Dec, build 23).** Short drops
+    every 7-40 minutes (6:55, 7:06, 7:09, 7:44, 8:23, 8:30) and one
+    GetInfo timeout (7:42); each recovered by itself. Mac awake (Zakura
+    logged every minute), node at the tip on NU8, Zaino silent (no warning,
+    no restart). Cause hidden: "dropped" covers several engine errors
+    (`SyncView.swift:34-38`). Build 24: show the engine's own words in
+    small text under that line in Recent problems (no addresses). Patch
+    0003 may also affect it: if the drops stop with build 24, say so.
+    First words seen (Debug build 24, 11:24): `serviceFetchUTXOsFailed …
+    unavailable (14): Transport became inactive`: the connection closed
+    during the transparent-coins call. Zaino logged nothing and did not
+    restart; the same call answers in 0.03-0.07 s by hand (three tries), so
+    "slow call misses the engine's 10 s keep-alive ping" is not shown.
+    Collect a few more drops with their words before changing anything.
   - **ERROR lines in the engine log:** about 200 for transparent-address
     lookups during a normal sync (Debug log, 17 Dec, build 22's engine);
     sync completes. Looks like loud request logging, not failures: needs
@@ -25,9 +47,8 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   - **Report both Zaino patches to Umbriel Systems** (owner posts): the
     macOS build error (`fadvise`) and the unserved side tip
     (`seed_side_tips`). Drop each patch once a release has its fix.
-  - **Go Max subtree roots:** Zaino 0.12.0 asks the node one block hash per
-    subtree (about 1,100); fine on the owner's Mac (switched in seconds),
-    speed on a slower Mac needs check.
+  - **Go Max subtree roots: in build 24 (18 Dec).** Zaino patch 0003; zainod
+    rebuilt twice, same file `86cf88de…`, pinned.
   - **Engine docs and release:** ZECKY.md NU8 section (still says
     "Planned"), tag `v4.0.0-zecky.6` and its SwiftPM release file, then
     `Package.swift`'s checksum and `docs/ENGINE.md` here. Until then
@@ -81,6 +102,16 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## After 1.0
 
+- **Time capsule (idea, parked 17 Dec 2026).** Preferred: a capsule
+  wallet, "watch now, spend later": the recipient gets the viewing key now,
+  the 24 words stay sealed until a date (paper, Shamir 2 of 3, or drand
+  time-lock encryption, experimental). Survives network upgrades because
+  the capsule is the key, not a transaction. Also: a scheduled send (Lock
+  it builds and signs on the date). Not a pre-signed transaction: it breaks
+  at the next network upgrade. Aim at a date by the chain's own block time,
+  never at a computed height. Needs check before anything: CHECKLOCKTIMEVERIFY
+  in Zcash, drand ciphertext size in a 512-byte memo, drand's long-term
+  guarantee, old pools after years (migration on opening).
 - **Coinholder voting** (parked 3 Dec 2026; no vote open, the NU 7.1 poll
   closed 1 Dec): before the next vote, 1) check how voting works (balance
   proof only, or signing with the spending key), 2) bring the official
@@ -122,6 +153,7 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
+| 24 (19 Dec 2026) | Zakura 1.10.2 `7df154ad`, rustc 1.100.1, two folders (`~/zecky-build-24c`, `-24d`): same file `4a480c81…` | Zaino 0.12.0 `daf93adb` + 3 patches (macOS build, side tips, subtree roots), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time, two folders (`~/zecky-build-24a`, `-24b`): same file `86cf88de…` | 2.9.0 (crates.io, sha256 `b82ab070…`), rustc 1.100.0, two folders (`~/zecky-build-24e`, `-24f`): same file `bc7271ca…` | 27.3 (27C47) | needs check | needs check |
 | 23 (17 Dec 2026) | Zakura 1.10.0, rustc 1.100.1, rebuilt under Xcode 27.3, two folders of different length: same file `19c8b58a…` | Zaino 0.12.0 `daf93adb` + 2 patches (macOS build, side tips), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time (mimalloc wrote the build time; without it two folders differed), two folders: same file `048c3981…` | 2.8.0, rustc 1.100.0, rebuilt, two folders: same file `9acf17fd…` | 27.3 (27C47); the 27.2 pins no longer match (owner, 17 Dec) | needs check | needs check |
 | 22 (14 Dec 2026) | Zakura 1.10.0, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` with fix-uuid, two folders of different length: same file `b56ca072…` | as 21 | as 21 | 27.2 (27B52) | 27.2.1 | as 18 |
 | 21 (11 Dec 2026) | Zakura 1.9.3, rustc 1.100.1 (`20ddd017`), `build-helpers.sh` with fix-uuid, same file in five folders `9c2f2e5b…` | rebuilt with fix-uuid, two folders: `99700add…` | rebuilt with fix-uuid, two folders: `e95b62e6…` | 27.2 (27B52) | 27.2.1 | as 18 |

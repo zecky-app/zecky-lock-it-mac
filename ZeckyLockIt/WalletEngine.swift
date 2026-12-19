@@ -1635,8 +1635,8 @@ final class WalletEngine: ObservableObject {
     /// Blocks still open (all ranges) over the last minute, for the pace.
     private(set) var openSamples: [SyncMath.Sample] = []
 
-    private func recordProblem(_ message: String) {
-        problems = SyncMath.adding(SyncMath.Problem(at: Date(), message: message), to: problems)
+    private func recordProblem(_ message: String, detail: String? = nil) {
+        problems = SyncMath.adding(SyncMath.Problem(at: Date(), message: message, detail: detail), to: problems)
     }
 
     // Keeps macOS from slowing Lock it down (App Nap) while it checks
@@ -1669,7 +1669,7 @@ final class WalletEngine: ObservableObject {
         #endif
         if case .error(let error) = state.syncStatus, SyncMath.isDroppedConnection(String(describing: error)) {
             if droppedSince == nil { droppedSince = Date() }
-            recordProblem(SyncMath.droppedText)
+            recordProblem(SyncMath.droppedText, detail: SyncMath.engineWords(String(describing: error)))
             return
         }
         if scanned > walletHeight || state.syncStatus == .upToDate { droppedSince = nil }

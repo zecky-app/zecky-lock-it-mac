@@ -2,6 +2,33 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 24 (0.2.0, 19 Dec 2026)
+
+- **Go Max serves subtree roots from a pruned node.** Zaino 0.12.0 looked
+  up the old block where each note-tree part (subtree) completed; the
+  pruned node no longer has those blocks (the first one is block 558,822),
+  so the request failed. Lock it's engine catches that and syncs block by
+  block anyway (tested 17 Dec: payments arrive), but without the subtree
+  shortcut that lets a wallet far behind spend earlier. Zaino patch 0003
+  sends the root and its height without that block's hash, as the Rock it
+  patch did; the engine stores only the root and the height. Found by the
+  Lock it Windows chat, 17 Dec 2026 (there the failure stopped sync, so on
+  Windows it is a bug fix).
+- **Zakura 1.10.2 and Arti 2.9.0.** Go Max runs Zakura 1.10.2 (support for
+  a possible shielded-pool freeze, no freeze height set; same last block
+  3,728,739 as 1.10.0). The Tor inside Lock it (Genuine node, onion servers)
+  is Arti 2.9.0. Both built twice in two folders: the same files.
+- **Showing the words and the viewing key wait for the time lock.** With
+  the time lock on, Settings shows the 24 words or the viewing key only
+  once its wait is over, as opening the lock does; Break the glass on the
+  home screen is the way round it (as on Lock it Windows, audit LW-01).
+- **Recent problems names the cause.** "The connection to the Zcash server
+  dropped for a moment" now has the engine's own words in small type under
+  it: one line, anything that looks like an address, a key or an onion name left out,
+  kept only while Lock it is open. Seen 18 Dec on Go Max: short drops every
+  7-40 minutes with the node at the tip and Zaino silent; the next report
+  shows which call broke off.
+
 ## Build 23 (0.2.0, 17 Dec 2026, NU8 update)
 
 - **Sending works again on NU8.** The engine moved to the NU8 releases of

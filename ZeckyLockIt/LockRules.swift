@@ -40,7 +40,9 @@ enum LockRules {
     static let breakGlass: Need = .owner
 
     /// Showing the 24 words and erasing: always the owner, never the
-    /// confirmation already given when unlocking.
+    /// confirmation already given when unlocking. Showing the words (and
+    /// the viewing key) also waits for the time lock, like opening the lock
+    /// (SettingsView.timeLockSays).
     static let showPhrase: Need = .owner
     static let erase: Need = .owner
 

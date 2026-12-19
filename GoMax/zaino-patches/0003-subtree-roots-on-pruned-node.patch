@@ -1,0 +1,25 @@
+diff --git a/packages/zainod/src/serve/grpc/lightwallet/reads.rs b/packages/zainod/src/serve/grpc/lightwallet/reads.rs
+index cfa45aa5..dca16c92 100644
+--- a/packages/zainod/src/serve/grpc/lightwallet/reads.rs
++++ b/packages/zainod/src/serve/grpc/lightwallet/reads.rs
+@@ -917,9 +917,17 @@ impl<S: ServiceSource> Lightwallet<S> {
+                                 completing_block_height: u64::from(u32::from(height)),
+                             })
+                         }
+-                        Ok(None) => Err(tonic::Status::internal(format!(
+-                            "Error: no block at {height}, where a subtree completed."
+-                        ))),
++                        // Zecky Go Max patch: a pruned node no longer has the old block where
++                        // a subtree completed (Sapling subtree 0: block 558,822), and failing
++                        // here stopped every new or restored wallet's sync. The root and its
++                        // completing height come from the node's subtree list; the completing
++                        // block hash is left empty, which wallets on the ECC SDK do not use
++                        // (they store the root and the height). As the Rock it patch before it.
++                        Ok(None) => Ok(SubtreeRoot {
++                            root_hash: <[u8; 32]>::from(subtree.root).to_vec(),
++                            completing_block_hash: Vec::new(),
++                            completing_block_height: u64::from(u32::from(height)),
++                        }),
+                         Err(error) => Err(status::of_chain(error)),
+                     };
+                     let failed = reply.is_err();

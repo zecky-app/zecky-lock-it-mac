@@ -13,6 +13,7 @@ The patches applied to Zaino before `zainod` is built for Go Max
 |---|---|---|
 | 0001-macos-drop-cache-noop | Zaino 0.12.0 does not compile on macOS: `drop_cache` calls `rustix::fs::fadvise`, which rustix leaves out on Apple platforms (build error, 17 Dec 2026). On Apple platforms the hint is skipped; nothing read or written changes. Other platforms keep the released code. Still on Umbriel's `dev` branch (2a962a5, 16 Dec). | Not yet |
 | 0002-skip-unserved-side-tips | Zaino 0.12.0 never served wallets with Go Max's node: at start it seeds the "side tips" the node lists (abandoned forks), and Zakura lists one whose block it no longer serves ("validator lists the tip … but does not serve it", retried forever; 17 Dec 2026, after NU8). Such a tip is now skipped. Seeding only remembers forks for a later reorg; the best chain is unaffected. | Not yet |
+| 0003-subtree-roots-on-pruned-node | GetSubtreeRoots looked up the block where each subtree completed and failed when the pruned node no longer had it (Sapling subtree 0: block 558,822), which stopped every new or restored wallet's sync (found by the Lock it Windows chat, 17 Dec 2026). Now the root and its height are sent with an empty completing block hash when the block is gone, as the Rock it patch did; the ECC SDK stores only the root and the height. | Not yet |
 
 Each patch goes as soon as a Zaino release has its fix.
 

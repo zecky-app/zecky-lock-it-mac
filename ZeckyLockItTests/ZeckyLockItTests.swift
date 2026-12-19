@@ -600,6 +600,16 @@ final class ZeckyLockItTests: XCTestCase {
         for i in 0..<6 { list = SyncMath.adding(.init(at: t.addingTimeInterval(100 + Double(i)), message: "B\(i)"), to: list) }
         XCTAssertEqual(list.count, 5)
         XCTAssertEqual(list.first?.message, "B5")
+        // The engine's words under "dropped": one line, short, nothing long kept.
+        let long = String(repeating: "u1abc", count: 20)
+        let words = SyncMath.engineWords("serviceBlockStreamFailed(\n\(long))")
+        XCTAssertFalse(words.contains("u1abcu1abc"))
+        XCTAssertFalse(words.contains("\n"))
+        XCTAssertTrue(words.hasPrefix("serviceBlockStreamFailed("))
+        XCTAssertLessThanOrEqual(SyncMath.engineWords(String(repeating: "a b ", count: 100)).count, 240)
+        // Error names (no digits) stay readable; an onion name does not.
+        XCTAssertTrue(SyncMath.engineWords("compactBlockProcessorFetchUTXOsFailed(x)").hasPrefix("compactBlockProcessorFetchUTXOsFailed"))
+        XCTAssertFalse(SyncMath.engineWords("host abcdefghijklmnopqrstuvwxyz234567abcdefghij.onion").contains("abcdefghijklmnop"))
     }
     // MARK: Engraving
 

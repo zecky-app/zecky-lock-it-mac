@@ -761,6 +761,7 @@ struct SettingsView: View {
                         Spacer()
                         SecondaryButton(title: "Show viewing key") {
                             viewKeyNote = nil
+                            if let wait = Self.timeLockSays("the viewing key") { viewKeyNote = wait; return }
                             Task {
                                 await guarded("show your viewing key") {
                                     Task {
@@ -1139,6 +1140,16 @@ struct SettingsView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
+    /// Why `what` cannot be shown yet while the time lock runs, or nil.
+    /// Breaking the glass (on the home screen) is the way round it.
+    static func timeLockSays(_ what: String) -> String? {
+        switch TimeLock.phase {
+        case .off, .ready: return nil
+        case .waiting: return "The time lock is still running: \(what) can be shown once the wait is over."
+        case .notAsked: return "The time lock is on: ask to open the lock on the home screen first, and \(what) can be shown once the wait is over."
+        }
+    }
+
     /// "the wallet Savings", as named on the key ring.
     private var walletWords: String { model.engine.currentTag.map { "the wallet \($0.name)" } ?? "this wallet" }
 
@@ -1155,6 +1166,9 @@ struct SettingsView: View {
     private func showPhrase() async {
         problem = nil
         guard !model.isKeylessSelected else { return }
+        // The words open the wallet as surely as the lock does, so the time
+        // lock's wait applies too (audit LW-01, as on Windows).
+        if let wait = Self.timeLockSays("the words") { problem = wait; return }
         // With "Ask a key for the recovery phrase" on, a security key is
         // touched first. Unreadable key data counts as on.
         if SecurityKeys.phraseNeedsKey {
@@ -1462,7 +1476,7 @@ struct HowItWorks: View {
             "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
             "With Go Max up to date, Lock it uses no server at all: it reads the chain from its own node on this Mac.",
             "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
-            "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own). Lock it then starts the Tor that comes inside this build (Arti 2.8, the Tor Project's Tor in Rust) on this Mac only, and reads through it, so the server never sees this Mac's internet address. It runs only while an onion server is chosen. Go Max does not replace an onion server you chose. Reading over Tor is slower than direct; the first connection can take a moment while Tor finds its way. Other servers are read directly.",
+            "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own). Lock it then starts the Tor that comes inside this build (Arti 2.9, the Tor Project's Tor in Rust) on this Mac only, and reads through it, so the server never sees this Mac's internet address. It runs only while an onion server is chosen. Go Max does not replace an onion server you chose. Reading over Tor is slower than direct; the first connection can take a moment while Tor finds its way. Other servers are read directly.",
         ]),
         Chapter(title: "For business", icon: "briefcase", summary: "Pay several recipients, watch a wallet, export.", essentials: [
             "Pay several recipients pays up to 50 people in one transaction: all of them, or none. Type them, pick them from the address book, paste many addresses at once, or import a list (address, amount in ZEC, note). Every row is checked, and the receipt shows each one with its amount and note before anything is sent.",

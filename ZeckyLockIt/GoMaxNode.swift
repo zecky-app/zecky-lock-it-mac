@@ -1455,9 +1455,9 @@ enum NestedCode {
 
     // BEGIN PINS (written by scripts/nested-code-pins.py; do not edit by hand)
     static let pins: [String: [String: String]] = [
-        "zakurad": ["16777228.0": "6f7b76c4f84966b0a38f97f0b105009bd663228dd7ece4e94c924c2350346b48"],
-        "zainod": ["16777228.0": "7833efc6b21cae10122bf57849315e875da05283b829c2aa6412a1c43da9b212"],
-        "arti": ["16777228.0": "16df2f95c537ba8c1d29995103bf93fa8293dfbd4775d7e0a6af3abe8746ba03"],
+        "zakurad": ["16777228.0": "4085881776c41c17c7e46fc07fa33e54103f5b516a2345da45d56cf6317bc648"],
+        "zainod": ["16777228.0": "31d25390e9567996f9f2449abe64b9a9b1721f4429d8a9614df9f6f3613bbb80"],
+        "arti": ["16777228.0": "bb8edcfb2f6d1403b85b3218564c4600b519625a8a8f57e1c8daaa4a497f81f2"],
         "libswiftCompatibilitySpan.dylib": ["16777223.3": "9edae69376be4cda1d9fe0bb31becb7d15a82cde0a140b52d6e8e8cf428064bf", "16777228.0": "13b3c1704079d03e04335db54e9eaceacbbb030f7c5959a89c15c3c024e7a23d", "16777228.2147483650": "1cfc629e368b5acd0be1349e7626a325e1a12c40db6b076ae8982da8e4d9d0f5"],
         "libzcashlc": ["16777223.3": "683b4881e7f41c4af553242f806e4a87be67c5988f28e967b4636be4c282c93b", "16777228.0": "3cc34c83f41ab7408b1d920781f6a61ee1f1d2be44df912158c75f87135bcf8f"],
     ]

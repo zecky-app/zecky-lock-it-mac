@@ -158,7 +158,7 @@ enum GoMaxConfig {
 /// together with it (docs/NODE_UPDATES.md). Lock it says so two weeks ahead,
 /// and at the stop it asks: a public server, or wait. Never by itself.
 enum GoMaxSupport {
-    /// `MAINNET_EOS_HEIGHT` of Zakura v1.10.0 (end_of_support.rs): about
+    /// `MAINNET_EOS_HEIGHT` of Zakura v1.10.0 and v1.10.2 (end_of_support.rs, unchanged): about
     /// Dec 29, 2026, 20:00 Amsterdam. Was 3,678,627 (about Dec 15) for v1.9.1
     /// to v1.9.3, 3,660,343 (about Dec 10) for v1.9.0 and
     /// 3,643,309 (about Dec 5) for v1.8.5 to v1.8.9.

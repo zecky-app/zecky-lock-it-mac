@@ -21,9 +21,9 @@ pins in `GoMax/bin.sha256`, `GoMax/arti.sha256` and `ZeckyLockIt/GoMaxNode.swift
 
 | Program | Source | Rust | SHA-256 (after `strip -S` and `fix-uuid.py`) |
 |---|---|---|---|
-| zakurad 1.10.0 | zakura-core/zakura `01625f5a6801f764e83125d24d3645422e7009b1`, `--features sprout` | 1.100.1 (`20ddd017`), Xcode 27.3 | `19c8b58aeb4112ce48b5eeef4dc07e10b5219e9a2c238b09b8109f7d0630a377` |
-| zainod | umbriel-sys/zaino `daf93adb955dee6ad62e40df4d5da5a32a72d161` (zainod-0.12.0) + `GoMax/zaino-patches/` (macOS build fix, side tips), `SOURCE_DATE_EPOCH` = commit time | 1.96.0 (`ac68faa2`) | `048c39819a3f828333ef73793abb692d80b3f798e8b1e27710abec7f96918c2a` (Xcode 27.3, two folders) |
-| arti 2.8.0 | crates.io `arti@2.8.0` (crate sha256 `34f021b3ac0b757e0c60710fd15df3b5157d41327289ebb0ab493bce1050b0d4`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `9acf17fd4acf3b9f1ca56cd2358932faaed3e438c655b2f76e39b12fd943bfc8` (Xcode 27.3, two folders) |
+| zakurad 1.10.2 | zakura-core/zakura `7df154ade45dbe0f0f173d3c4ad4b96c97933aad`, `--features sprout` | 1.100.1 (`20ddd017`), Xcode 27.3 | `4a480c812fcc7acd329d6b04d74b7bedc0a13810199ad9a877931a9c72d3c291` (build 24, two folders) |
+| zainod | umbriel-sys/zaino `daf93adb955dee6ad62e40df4d5da5a32a72d161` (zainod-0.12.0) + `GoMax/zaino-patches/` (macOS build fix, side tips, subtree roots on a pruned node), `SOURCE_DATE_EPOCH` = commit time | 1.96.0 (`ac68faa2`) | `86cf88de2ce64402be4ac8353e1546c1ae0e3ad95b302f3797f4bfd820302ec3` (build 24, two folders, 18 Dec 2026) |
+| arti 2.9.0 | crates.io `arti@2.9.0` (crate sha256 `b82ab0706dc491be86057cea8831ac6ad373654cee6647399a4fa0c58d96fd5a`), `cargo install --locked`, `--features onion-service-cli-extra,onion-service-service`, `LZMA_API_STATIC=1` | 1.100.0 (`0ef1bc38`) | `bc7271cabb7df6ad3792a563ad1b6fdd60084cda9657179df94e13bb59914b31` (build 24, two folders) |
 
 All three built 11 Dec 2026 in `~/zb21` and in
 `~/zecky-build-21-second-folder` (4 and 28 characters): the same files.
