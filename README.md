@@ -68,8 +68,9 @@ this team are Zecky Lock it.
   the Zecky engine (a lightly adapted zcash-swift-wallet-sdk). Lock it does
   not build its own cryptography. See [docs/ENGINE.md](docs/ENGINE.md).
 - **Go Max:** Zakura (Zcash node, a fork of Zebra) and Zaino (light-wallet
-  server, by Zingo Labs), built from source and shipped inside the app. Both
-  listen only on this Mac. See [docs/GO_MAX.md](docs/GO_MAX.md).
+  server, by Zingo Labs and Umbriel Systems), built from source and shipped
+  inside the app. Both listen only on this Mac. See
+  [docs/GO_MAX.md](docs/GO_MAX.md).
 - **Everything else** is in [ZeckyLockIt/Acknowledgements.md](ZeckyLockIt/Acknowledgements.md),
   with each project's license.
 
@@ -79,20 +80,21 @@ The camera is used only while a scan screen is open; the green light shows it.
 
 ## Building
 
-Building from source is possible but not yet simple, and not yet
-reproducible:
+Building from source is possible but not yet simple. The programs inside
+Go Max are reproducible; the app as a whole is not yet:
 
 1. Xcode on an Apple silicon Mac.
 2. The Zecky engine checked out next to this repository, at
-   `../ZeckyEngine/zecky-engine`, on its `tor-submit` branch. Its library
-   file is not downloadable yet; [docs/ENGINE.md](docs/ENGINE.md) explains
+   `../ZeckyEngine/zecky-engine`, at the commit `scripts/check-engine.sh`
+   pins (branch `nu8`). Its library file is not downloadable yet; [docs/ENGINE.md](docs/ENGINE.md) explains
    the local package it uses meanwhile.
 3. The Sapling parameters: `scripts/fetch-sapling-params.sh` (checked by
    SHA-256).
-4. Optional, for Go Max: `zakurad` and `zainod` built from the versions named
-   in [docs/NODE_UPDATES.md](docs/NODE_UPDATES.md), then
-   `scripts/gomax-helpers.sh`. Without them the app builds and says it has no
-   node inside.
+4. Optional, for Go Max: `zakurad`, `zainod` and `arti` built with
+   `scripts/build-helpers.sh` (pinned sources and Rust versions, see
+   [docs/REPRODUCIBLE_BUILDS.md](docs/REPRODUCIBLE_BUILDS.md)), then
+   `scripts/gomax-helpers.sh`. Built twice in two folders, each gives the
+   same file. Without them the app builds and says it has no node inside.
 5. libfido2 for YubiKeys (the 25th word): `scripts/build-fido.sh` builds
    libfido2, libcbor and OpenSSL from pinned versions (needs `cmake` and
    `pkgconf`). Every Xcode build checks the result against
@@ -103,8 +105,8 @@ reproducible:
    xcodebuild test -scheme ZeckyLockIt -destination 'platform=macOS' DEVELOPMENT_TEAM=<your team>
    ```
 
-Making the engine library and the two node programs reproducible from pinned
-sources is on the list before a public release.
+Making the engine library reproducible from pinned sources is on the list
+before a public release.
 
 ## Principles
 
