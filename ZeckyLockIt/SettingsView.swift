@@ -39,6 +39,8 @@ struct SettingsView: View {
     @State private var customServer = Server.presets.contains { $0.host == Server.host } ? (Server.ownServer ?? "") : "\(Server.host):\(Server.port)"
     @State private var serverNote: String?
     @State private var sendOverTor = TorSending.isOn
+    /// Asked before Tor sending goes off while a payment waits for Tor.
+    @State private var confirmTorOff = false
 
     var body: some View {
         SheetScaffold(title: sheetTitle,
@@ -77,6 +79,12 @@ struct SettingsView: View {
             }
         } message: {
             Text(timeLockMessage)
+        }
+        .alert("A payment is still waiting for Tor", isPresented: $confirmTorOff) {
+            Button("Keep Tor on", role: .cancel) {}
+            Button("Switch off anyway", role: .destructive) { Task { await guarded("send payments without Tor", { applySendOverTor(false) }) } }
+        } message: {
+            Text("With Tor off, Lock it's retries send that payment to the server you read from, which sees this Mac's internet address. Keep Tor on until it is sent or has expired.")
         }
         .alert("Erase everything on this Mac?", isPresented: $confirmErase) {
             Button("Cancel", role: .cancel) {}
@@ -849,10 +857,7 @@ struct SettingsView: View {
 
     private var sendingCard: some View {
         card("Sending", icon: "paperplane") {
-            Toggle(isOn: Binding(get: { sendOverTor }, set: { on in
-                sendOverTor = on
-                Task { await model.engine.setSendsOverTor(on) }
-            })) {
+            Toggle(isOn: Binding(get: { sendOverTor }, set: { on in changeSendOverTor(on) })) {
                 Text("Send payments over Tor").font(Theme.text(13))
             }
             .toggleStyle(.checkbox)
@@ -1244,6 +1249,19 @@ struct SettingsView: View {
         if LockRules.check(on: on) == .nothing { apply() } else { Task { await guarded("stop asking when opening Zecky", apply) } }
     }
 
+    /// On goes straight through. Off asks the owner first (audit WP2-06),
+    /// and with a payment still waiting for Tor, warns before that (ENG-01).
+    private func changeSendOverTor(_ on: Bool) {
+        if LockRules.torSending(on: on) == .nothing { applySendOverTor(on); return }
+        if LockRules.warnBeforeTorOff(waitingPayments: Undelivered.ids.count) { confirmTorOff = true; return }
+        Task { await guarded("send payments without Tor", { applySendOverTor(false) }) }
+    }
+
+    private func applySendOverTor(_ on: Bool) {
+        sendOverTor = on
+        Task { await model.engine.setSendsOverTor(on) }
+    }
+
     private func changeAskLock(_ on: Bool) {
         let apply = { Keys.askOpeningLock = on; askLock = on; model.timeLockChanged += 1 }
         if LockRules.check(on: on) == .nothing { apply() } else { Task { await guarded("stop asking again when opening the lock", apply) } }
@@ -1480,7 +1498,7 @@ struct HowItWorks: View {
             "Your own node (Rock it) on a home or Tailscale address is reached without that layer: at home the traffic stays in your network, and Tailscale encrypts it on the way. A home address cannot prove it is your node; away from home use Rock it's Tailscale address.",
             "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
             "With Go Max up to date, Lock it uses no server at all: it reads the chain from its own node on this Mac.",
-            "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network.",
+            "Payments you send leave over Tor, each on its own connection, to a public Zcash server: it sees a payment arriving from Tor, not this Mac's internet address. If Tor cannot connect, the payment waits and you are told; it never goes out another way by itself. You can switch this off in Settings › Network; that asks Touch ID (and your code, if you set one). With a payment still waiting for Tor, Lock it warns you first: switched off, its retries would leave from this Mac's internet address.",
             "Reading the chain uses Tor only with an onion server (an address ending in .onion, entered under Network › Your own). Lock it then starts the Tor that comes inside this build (Arti 2.9, the Tor Project's Tor in Rust) on this Mac only, and reads through it, so the server never sees this Mac's internet address. It runs only while an onion server is chosen. Go Max does not replace an onion server you chose. Reading over Tor is slower than direct; the first connection can take a moment while Tor finds its way. Other servers are read directly.",
         ]),
         Chapter(title: "For business", icon: "briefcase", summary: "Pay several recipients, watch a wallet, export.", essentials: [

@@ -30,6 +30,14 @@ enum LockRules {
     /// "Only send to saved addresses": on is stricter, off is weaker.
     static func addressRule(on: Bool) -> Need { on ? .nothing : .owner }
 
+    /// "Send payments over Tor": on is stricter, off is weaker (audit WP2-06).
+    static func torSending(on: Bool) -> Need { on ? .nothing : .owner }
+
+    /// Switching Tor sending off while a payment still waits for Tor would
+    /// let the engine's retries send it from this Mac's internet address
+    /// (audit ENG-01): the owner is warned first, then confirms.
+    static func warnBeforeTorOff(waitingPayments: Int) -> Bool { waitingPayments > 0 }
+
     /// A new saved address is a weakening while the rule is on.
     static func addAddress(ruleOn: Bool) -> Need { ruleOn ? .owner : .nothing }
 

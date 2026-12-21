@@ -96,6 +96,15 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.erase, .owner)
     }
 
+    /// Audits WP2-06 and ENG-01: "Send payments over Tor" went off with no
+    /// owner check, and a waiting payment's retries then left in the clear.
+    func testSwitchingTorSendingOffAsksTheOwnerAndWarnsWhileAPaymentWaits() {
+        XCTAssertEqual(LockRules.torSending(on: true), .nothing)
+        XCTAssertEqual(LockRules.torSending(on: false), .owner)
+        XCTAssertTrue(LockRules.warnBeforeTorOff(waitingPayments: 1))
+        XCTAssertFalse(LockRules.warnBeforeTorOff(waitingPayments: 0))
+    }
+
     /// Audit WP2-01: Break the glass reused the confirmation from unlocking
     /// Lock it, so with "Ask again when opening the lock" off it opened past
     /// the time lock with no Touch ID at all. Now it always asks fresh.
