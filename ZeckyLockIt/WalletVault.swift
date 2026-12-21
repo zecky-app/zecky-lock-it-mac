@@ -52,7 +52,29 @@ enum WalletVault {
     private static let stagingService = "app.zecky.lockit.mac.sealed-staging"
     /// Wrong codes in a row, and until when the next try has to wait.
     private static let triesService = "app.zecky.lockit.mac.code-tries"
-    private struct Tries: Codable { var count: Int; var until: Date? }
+    /// Wrong codes in a row, and the wait they set. The wait counts by the
+    /// clock and by blocks, like the time lock, so moving this Mac's clock
+    /// forward does not end it (audit WP2-04). An item from an earlier build
+    /// has no `since`: it counts by the clock only, once.
+    struct Tries: Codable {
+        var count: Int
+        var until: Date?
+        var since: Date? = nil
+        var wait: TimeInterval? = nil
+        var height: Int? = nil
+
+        /// When a new try may be made; nil when it may be made now.
+        func waitEnds(now: Date, tip: Int) -> Date? {
+            guard let until else { return nil }
+            guard let since, let wait else { return until > now ? until : nil }
+            if TimeLock.passed(wait, since: since, height: height, now: now, tip: tip) { return nil }
+            return max(until, now.addingTimeInterval(TimeLock.blocksLeft(wait, height: height, tip: tip)))
+        }
+
+        /// From the third wrong code on, every try asks Touch ID or the Mac
+        /// password again: the confirmation from unlocking is not reused.
+        var needsFreshOwner: Bool { count >= 3 }
+    }
     /// `key` opens with Touch ID or the Mac password; `codeKey` only with the
     /// code or Lock it password. With both, both are needed.
     private struct Sealed: Codable { var key: Data?; var codeKey: Data?; var ephemeral: Data; var box: Data }
@@ -108,8 +130,14 @@ enum WalletVault {
 
     /// Until when a new code try has to wait, after wrong codes.
     static var waitUntil: Date? {
-        guard let until = tries.until, until > Date() else { return nil }
-        return until
+        var t = tries
+        // Started before the height was known: the blocks count from the
+        // first height seen after it.
+        if t.until != nil, t.since != nil, t.height == nil, TimeLock.latestHeight > 0 {
+            t.height = TimeLock.latestHeight
+            try? KeyStore.save(try JSONEncoder().encode(t), service: triesService)
+        }
+        return t.waitEnds(now: Date(), tip: TimeLock.latestHeight)
     }
 
     static func waitText(until: Date) -> String {
@@ -225,6 +253,7 @@ enum WalletVault {
             guard code != nil else { throw Failure.codeNeeded }
             if let until = waitUntil { throw Failure.mustWait(until: until) }
         }
+        let fresh = fresh || (needsSecret && tries.needsFreshOwner)
         let context: LAContext
         var own = true
         if usesPassword {
@@ -398,22 +427,37 @@ enum WalletVault {
         LockLog.add(.code, "The lock passed to another wallet")
     }
 
+    /// An unreadable count is not "no wrong codes" (audit WP2-05): it counts
+    /// as three, so Touch ID is asked every try and the next wrong code waits.
     private static var tries: Tries {
-        guard let data = (try? KeyStore.read(service: triesService)) ?? nil,
-              let tries = try? JSONDecoder().decode(Tries.self, from: data) else { return Tries(count: 0, until: nil) }
-        return tries
+        switch KeyStore.setting(Tries.self, service: triesService) {
+        case .unset: return Tries(count: 0, until: nil)
+        case .unreadable: return Tries(count: 3, until: nil)
+        case .value(let t): return t
+        }
     }
 
-    /// Counts a wrong code. After 3 wrong codes each try waits longer:
-    /// 30 s, 1 min, 5 min, 15 min, then an hour.
-    private static func wrongTry() -> Date? {
-        var t = tries
+    static let tryWaits: [TimeInterval] = [0, 0, 30, 60, 300, 900, 3600]
+
+    /// The count after one more wrong code, and its wait: after 3 wrong
+    /// codes each try waits longer, 30 s, 1 min, 5 min, 15 min, then an hour,
+    /// by the clock and by blocks from `tip`.
+    static func counted(_ before: Tries, now: Date, tip: Int) -> Tries {
+        var t = before
         t.count += 1
-        let waits: [TimeInterval] = [0, 0, 30, 60, 300, 900, 3600]
-        let wait = waits[min(t.count - 1, waits.count - 1)]
-        t.until = wait > 0 ? Date().addingTimeInterval(wait) : nil
+        let wait = tryWaits[min(t.count - 1, tryWaits.count - 1)]
+        t.until = wait > 0 ? now.addingTimeInterval(wait) : nil
+        t.since = wait > 0 ? now : nil
+        t.wait = wait > 0 ? wait : nil
+        t.height = wait > 0 && tip > 0 ? tip : nil
+        return t
+    }
+
+    private static func wrongTry() -> Date? {
+        let now = Date(), tip = TimeLock.latestHeight
+        let t = counted(tries, now: now, tip: tip)
         try? KeyStore.save(try JSONEncoder().encode(t), service: triesService)
-        return t.until
+        return t.waitEnds(now: now, tip: tip)
     }
 
     private static func resetTries() { try? KeyStore.delete(service: triesService) }

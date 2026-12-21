@@ -104,6 +104,32 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(TimeLock.countedHeight(reported: estimate + 5, trusted: true, now: now), estimate + 5)
     }
 
+    /// WP2-04: a wait after wrong codes ends by the clock and by blocks; a
+    /// clock moved forward alone does not end it.
+    func testWrongCodeWaitsCountBlocks() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let tip = 3_700_000
+        var t = WalletVault.Tries(count: 0, until: nil)
+        t = WalletVault.counted(t, now: start, tip: tip)
+        t = WalletVault.counted(t, now: start, tip: tip)
+        XCTAssertNil(t.waitEnds(now: start, tip: tip), "the first two wrong codes do not wait")
+        XCTAssertFalse(t.needsFreshOwner)
+        t = WalletVault.counted(t, now: start, tip: tip)
+        XCTAssertTrue(t.needsFreshOwner)
+        XCTAssertEqual(t.wait, 30)
+        XCTAssertNotNil(t.waitEnds(now: start, tip: tip))
+        // A day later by the clock, no new block: still waiting.
+        XCTAssertNotNil(t.waitEnds(now: start.addingTimeInterval(86_400), tip: tip))
+        // A day later with the blocks too: over.
+        XCTAssertNil(t.waitEnds(now: start.addingTimeInterval(86_400), tip: tip + 10))
+        // Seven wrong codes: an hour.
+        for _ in 0..<4 { t = WalletVault.counted(t, now: start, tip: tip) }
+        XCTAssertEqual(t.wait, 3600)
+        // An item from an earlier build: the clock only.
+        let old = WalletVault.Tries(count: 4, until: start.addingTimeInterval(60))
+        XCTAssertNil(old.waitEnds(now: start.addingTimeInterval(61), tip: 0))
+    }
+
     func testTimeLockRules() {
         for from in TimeLock.choices {
             for to in TimeLock.choices {
