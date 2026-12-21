@@ -1728,6 +1728,11 @@ final class ZeckyLockItTests: XCTestCase {
         }
         // Without Tor: the server Lock it reads from, and only that.
         XCTAssertEqual(Server.broadcastEndpoints(overTor: false).map(\.host), [Server.host])
+        // Audit WP5-02: over Tor, never the server Lock it reads from.
+        XCTAssertFalse(endpoints.map(\.host).contains(Server.host))
+        XCTAssertEqual(Server.torSendServers(readingHost: "zec.rocks"), ["eu.zec.rocks", "na.zec.rocks"])
+        XCTAssertEqual(Server.torSendServers(readingHost: "EU.zec.rocks"), ["zec.rocks", "na.zec.rocks"])
+        XCTAssertEqual(Server.torSendServers(readingHost: "127.0.0.1"), ["zec.rocks", "eu.zec.rocks"])
     }
 
     func testUndeliveredPaymentsAreRemembered() {

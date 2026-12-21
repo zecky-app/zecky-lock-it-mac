@@ -101,21 +101,24 @@ enum Server {
 
     static var isRockIt: Bool { isHomeNode(host) }
 
-    /// Where a payment is handed to the network. Over Tor: two public
-    /// servers at once, each on its own circuit (the public server you
-    /// chose, if any, and the built-in ones); your own node is not among
-    /// them, since Tor cannot reach it and it would announce the payment
-    /// from your internet address. Without Tor: the server Lock it reads from.
+    /// Where a payment is handed to the network. Over Tor: two built-in
+    /// public servers at once, each on its own circuit, and never the server
+    /// Lock it reads from: that one sees this Mac's internet address with
+    /// every sync, and a payment from Tor a minute later would link the two
+    /// (audit WP5-02). Your own node is not among them either: Tor cannot
+    /// reach it. Without Tor: the server Lock it reads from.
     static func broadcastEndpoints(overTor: Bool) -> [LightWalletEndpoint] {
         guard overTor else { return [endpoint] }
         #if ZECKY_TESTNET
         // Never to a mainnet server: testnet payments go to Bonsai only.
         return [endpoint]
         #endif
-        var servers: [(host: String, port: Int)] = []
-        if !isHomeNode(host) && !isOnion(host) { servers.append((host, port)) }
-        for preset in presets where !servers.contains(where: { $0.host == preset.host }) { servers.append((preset.host, 443)) }
-        return servers.prefix(2).map { LightWalletEndpoint(address: $0.host, port: $0.port, secure: true) }
+        return torSendServers(readingHost: host).map { LightWalletEndpoint(address: $0, port: 443, secure: true) }
+    }
+
+    /// The built-in servers a payment over Tor goes to: two, never `readingHost`.
+    static func torSendServers(readingHost: String) -> [String] {
+        Array(presets.map(\.host).filter { $0 != readingHost.lowercased() }.prefix(2))
     }
 
     /// One of the built-in public servers, reached over TLS.
