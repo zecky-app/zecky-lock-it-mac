@@ -98,6 +98,33 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Before 1.0 (target January 2027)
 
+1.0 is a public, notarized download from zecky.app, next to TestFlight.
+What it needs (owner, 21 Dec 2026), and nothing more:
+
+1. **Hand checks:** a restore on another Mac, with and without Go Max; the
+   same 24 words restored in another wallet; three wrong codes (WP2-04);
+   erasing the wallet that holds the lock with two wallets (WP1-03).
+2. **Acknowledgements** complete for what ships outside TestFlight: Arti,
+   libfido2, libcbor, OpenSSL and URKit's fountain code (WP6-07).
+3. **Wording:** How Zecky works says what a server can see, not "never your
+   balance" (WP5-03).
+4. **A published engine:** the zecky.6 release file on GitHub, with
+   `Package.swift` and its checksum pointing at it instead of LocalPackages.
+5. **The download:** notarized app, signed checksums, a short "how to
+   verify" page on zecky.app, and a BLAKE3-bound release tag (as git-bolt's
+   own tags) with one line on that page on how to check it.
+6. **The review report** of round 1, read through for publishing (no
+   addresses, onion names or other private details), published with 1.0.
+7. At release time: the stable Zakura that moves the stop past 3,728,739.
+
+Not needed for 1.0 (owner, 21 Dec 2026): NEW-01 steps 2–4 (no next upgrade
+has a branch ID yet), the engine reproducible from source, the other P3
+wording rows, NEW-04, Zero Indexer, the YubiKey announcement, Windows' 25th
+word, the other apps on NU8, the polish items. The occasional connection
+drop ("Transport became inactive") stays open; the wallet recovers by itself.
+
+## After 1.0
+
 - **The next network upgrade: how the safety net works (audit NEW-01,
   21 Dec 2026, no code yet).** Today the engine's safety net knows
   one branch ID only, NU8's (`ZeckyNextUpgrade.swift`, `decide`). Since
@@ -121,16 +148,6 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   plus a hub that batches every 60 blocks; Lock it receives on a Sapling
   receiver; the Ironwood move is single-shot). Open: an Ironwood move's
   expiry against the hub's 25-minute hold (needs check). Nothing decided.
-
-- Restore tests on another Mac, with and without Go Max.
-- A notarized download from zecky.app, with signed checksums and a "how to
-  verify" page, next to TestFlight.
-- The engine library reproducible from pinned sources (the node programs
-  are, see December).
-- Before moving larger amounts: a restore of the same 24 words in another
-  wallet.
-
-## After 1.0
 
 - **Time capsule (idea, parked 17 Dec 2026).** Preferred: a capsule
   wallet, "watch now, spend later": the recipient gets the viewing key now,
