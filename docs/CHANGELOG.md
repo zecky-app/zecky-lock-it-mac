@@ -2,6 +2,36 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 25 (0.2.0, 21 Dec 2026)
+
+Fixes from Lock it's own security review (Claude vs Zecky, round 01, report
+at build 23). An internal review, not an outside audit.
+
+- **Break the glass always asks again.** Touch ID or your Mac password, and
+  your code if you set one, every time, also with "Ask again when opening
+  the lock" off (WP2-01).
+- **An extra wallet's words only through Settings.** "Show its words…" on
+  the key ring opens Settings › Recovery phrase for that wallet: the time
+  lock, your security key if you chose one for the phrase, then Touch ID
+  and your code, every time (WP2-02).
+- **Every erase asks again.** Erasing one wallet asks Touch ID and checks
+  your code before anything is removed; a wrong code erases nothing
+  (WP1-01).
+- **No crash on a bad QR code.** A multi-part QR whose lengths don't fit is
+  ignored (WP3-02).
+- **Tor sending and the server are yours to change.** Switching "Send
+  payments over Tor" off, or choosing another server, asks Touch ID (and
+  your code). With a payment still waiting for Tor, Lock it warns first
+  (ENG-01, WP2-06).
+- **Go Max: your server while the node catches up.** After a restart or a
+  long sleep, Lock it reads from your server until the node is at the tip
+  again, so "Up to date" is true; then it goes back to the node.
+- **Smaller fixes.** The receipt shows every digit (the usual fee reads
+  0.0001 ZEC); a new wallet's starting block is never above what the clock
+  allows; a crash right after creating a wallet no longer skips the backup
+  step (WP7-02, WP1-02, WP1-07).
+- How Zecky works says all of this where it applies.
+
 ## Build 24 (0.2.0, 19 Dec 2026)
 
 - **Go Max serves subtree roots from a pruned node.** Zaino 0.12.0 looked
