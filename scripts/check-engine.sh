@@ -1,8 +1,8 @@
 #!/bin/bash
 # Runs as the first build step. Stops the build unless the Zcash engine is
-# exactly the Zecky engine release Lock it iPhone ships: v4.0.0-zecky.5
-# (tag commit 52850f6), without local changes, and its Mac slice and header
-# (unpacked from the release's SwiftPM file) match their fingerprints. See docs/ENGINE.md. Never
+# exactly the Zecky engine release v4.0.0-zecky.7 (tag commit 8648c49),
+# without local changes, and its Mac slice and header (unpacked from the
+# release's SwiftPM file) match their fingerprints. See docs/ENGINE.md. Never
 # change a pin without rebuilding the engine from its tag and comparing first.
 set -euo pipefail
 
@@ -34,10 +34,16 @@ set -euo pipefail
 # the owner's Mac (Xcode 27.3) and placed in LocalPackages by hand: there is
 # no release file for it yet, so Package.swift still names the zecky.5 one
 # (only checked as text here; LocalPackages is what the build uses).
-# Tagged v4.0.0-zecky.6 (signed, 17 Dec 2026); checked below.
-ENGINE_TAG="v4.0.0-zecky.6"
-ENGINE_COMMIT="9c06295b0e00277f7ffce095c13fadea3f860b34"
-SWIFTPM_ZIP_SHA256="35a3e6829555d4a3f5a5b0aafea5577318e8f81d8b27ec6a2de98ce76ba15a7c"
+# Tagged v4.0.0-zecky.6 (signed, 17 Dec 2026), without a release file.
+# Then 8648c49 (21 Dec 2026): Package.swift names the zecky.7 release file,
+# the zip of that same library (made from LocalPackages, every slice),
+# published on GitHub and checked after download. Tagged v4.0.0-zecky.7
+# (signed). From here the build downloads the engine; LocalPackages must be
+# gone, or SwiftPM would use it instead.
+ENGINE_TAG="v4.0.0-zecky.7"
+ENGINE_COMMIT="8648c4929f54425bac0e841c0380a90dcdea7e38"
+ENGINE_URL="https://github.com/zecky-app/zecky-engine/releases/download/v4.0.0-zecky.7/libzcashlc-swiftpm.xcframework.zip"
+SWIFTPM_ZIP_SHA256="3e5abc490478c98d9d901354e412d6e6d8dfdfec26bb0890b03e426037c554de"
 MAC_LIB_SHA256="df7b546a50fd6aabb44727914f91a19a6ccb05f58c52b060a958d5a88dc58648"
 HEADER_SHA256="1d9cada2baa1c0f3c7f8035422e1feecd9f0bd696ce7b07ea686313d2844a2dc"
 
@@ -56,17 +62,25 @@ got=$(git -C "$E" rev-parse HEAD)
 # .gitignore, so it does not count.
 [ -z "$(git -C "$E" status --porcelain)" ] || fail "the engine folder has local changes or new files."
 grep -q "checksum: \"$SWIFTPM_ZIP_SHA256\"" "$E/Package.swift" || fail "Package.swift does not pin the $ENGINE_TAG release file's checksum."
+grep -q "url: \"$ENGINE_URL\"" "$E/Package.swift" || fail "Package.swift does not name the $ENGINE_TAG release file."
 
-# The release file is not downloadable yet, so the engine comes from a copy
-# of it: LocalPackages/libzcashlc.xcframework, unpacked from the release zip
-# whose SHA-256 is the one Package.swift pins (see docs/ENGINE.md). Checked
-# byte for byte here, together with the engine's own LocalPackages manifest.
-L="$E/LocalPackages"
-F="$L/libzcashlc.xcframework/macos-arm64_x86_64/libzcashlc.framework"
-[ -f "$L/Package.swift" ] || fail "LocalPackages is missing: unpack the $ENGINE_TAG release zip there (docs/ENGINE.md)."
-cmp -s "$L/Package.swift" "$E/BuildSupport/LocalPackages-Package.swift" || fail "LocalPackages/Package.swift is not the engine's own manifest."
-[ "$(sha "$F/libzcashlc")" = "$MAC_LIB_SHA256" ] || fail "the Mac engine library does not match its fingerprint."
-[ "$(sha "$F/Headers/zcashlc.h")" = "$HEADER_SHA256" ] || fail "the engine header does not match its fingerprint."
+# The engine comes from the release file: SwiftPM downloads it and refuses
+# it unless its SHA-256 is the one Package.swift pins (checked above). A
+# LocalPackages folder would be used instead, so it must not exist.
+[ ! -e "$E/LocalPackages" ] || fail "the engine folder has LocalPackages: the build would use it instead of the $ENGINE_TAG release file. Move it away (docs/ENGINE.md)."
+# Belt and braces: the unpacked library and header, where Xcode keeps them.
+A=""
+for d in "${BUILD_DIR:+${BUILD_DIR%%/Build/*}/SourcePackages/artifacts}" "${BUILD_DIR:+${BUILD_DIR%%/DerivedData/*}/SourcePackages/artifacts}"; do
+  [ -n "$d" ] && [ -d "$d" ] || continue
+  A=$(find "$d" -type d -path "*libzcashlc.xcframework/macos-arm64_x86_64/libzcashlc.framework" -print -quit 2>/dev/null || true)
+  [ -n "$A" ] && break
+done
+if [ -n "$A" ]; then
+  [ "$(sha "$A/libzcashlc")" = "$MAC_LIB_SHA256" ] || fail "the downloaded Mac engine library does not match its fingerprint."
+  [ "$(sha "$A/Headers/zcashlc.h")" = "$HEADER_SHA256" ] || fail "the downloaded engine header does not match its fingerprint."
+else
+  echo "warning: Zecky engine check: the unpacked engine was not found to compare (SwiftPM checked the release file's SHA-256)."
+fi
 # The Sapling parameters bundled in the app (never downloaded by it).
 P="$ROOT/ZeckyLockIt/SaplingParams"
 [ "$(sha "$P/sapling-spend.params" 2>/dev/null)" = "8e48ffd23abb3a5fd9c5589204f32d9c31285a04b78096ba40a79b75677efc13" ] &&

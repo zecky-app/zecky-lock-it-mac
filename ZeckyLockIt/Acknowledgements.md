@@ -4,7 +4,7 @@ Zecky Lock it for Mac includes the open-source software below. Only what is link
 
 ## Zcash engine
 
-The Zecky engine v4.0.0-zecky.6 is the official zcash-swift-wallet-sdk 4.0.0 (MIT, Electric Coin Company and contributors) adapted to the NU8 releases of librustzcash, the Zcash developers' own core, and its Rust dependencies, published under MIT OR Apache-2.0. Every crate is listed in the engine's Cargo.lock.
+The Zecky engine v4.0.0-zecky.7 is the official zcash-swift-wallet-sdk 4.0.0 (MIT, Electric Coin Company and contributors) adapted to the NU8 releases of librustzcash, the Zcash developers' own core, and its Rust dependencies, published under MIT OR Apache-2.0. Every crate is listed in the engine's Cargo.lock.
 
 ## Go Max: Zakura (zakurad) 1.10.2
 

@@ -4,7 +4,7 @@ import ZcashLightClientKit
 /// The Zcash network upgrades this build knows. NU7 at block 3,543,405
 /// (5 November 2026): a block every 25 seconds instead of 75. NU8 at block
 /// 3,685,000 (17 December 2026): transactions built for NU8, by the Zecky
-/// engine v4.0.0-zecky.6 (`9c06295`), pinned by scripts/check-engine.sh.
+/// engine v4.0.0-zecky.7 (`8648c49`), pinned by scripts/check-engine.sh.
 enum NetworkUpgrade {
     static let blossomHeight = 653_600
     static let nu7Height = 3_543_405
@@ -12,7 +12,7 @@ enum NetworkUpgrade {
     static let nu8Height = 3_685_000
 
     /// Whether this build's engine builds NU7 transactions. True since the
-    /// Zecky engine v4.0.0-zecky.2 (now v4.0.0-zecky.6), checked at every build
+    /// Zecky engine v4.0.0-zecky.2 (now v4.0.0-zecky.7), checked at every build
     /// (scripts/check-engine.sh) and in WalletSelfTest. Kept as a switch for
     /// the next network upgrade: an engine that does not know it pauses here.
     static let engineKnowsNU7 = true
