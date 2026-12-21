@@ -368,7 +368,6 @@ struct HomeView: View {
             case .watchAdd: WatchSheet(model: model, engine: engine, receiving: false) { model.sheet = nil }
             case .watchReceive: WatchSheet(model: model, engine: engine, receiving: true) { model.sheet = nil }
             case .addWallet: AddWalletSheet(model: model, engine: engine, kind: model.adding ?? .new) { model.sheet = nil }
-            case .walletWords: WalletWordsSheet(model: model, engine: engine) { model.sheet = nil }
             case .eraseWallet: EraseWalletSheet(model: model, engine: engine) { model.sheet = nil }
             }
         }

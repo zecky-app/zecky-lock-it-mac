@@ -26,7 +26,7 @@ final class AppModel: ObservableObject {
     @Published var screen: Screen = .loading
     /// The sheet over the home screen, also opened from the menu bar.
     enum Sheet: Identifiable {
-        case receive, send, settings, activity, ironwood, lockIn, signer, addWallet, walletWords, sync, holding, eraseWallet, watchAdd, watchReceive
+        case receive, send, settings, activity, ironwood, lockIn, signer, addWallet, sync, holding, eraseWallet, watchAdd, watchReceive
         var id: Self { self }
         /// Read-only screens: shown as a panel over the main screen that a
         /// click beside it closes. Everything where you type or a step is
@@ -81,12 +81,16 @@ final class AppModel: ObservableObject {
         adding = kind
         askToOpen()
     }
-    /// Showing an extra wallet's words: they open with the main lock.
-    @Published var showingWords = false
+    /// Showing an extra wallet's words: the same path as Settings › Recovery
+    /// phrase for that wallet (time lock, security key when that option is
+    /// on, then Touch ID and the code, always fresh). Never through the open
+    /// lock, whose confirmation may come from unlocking Lock it (audit WP2-02).
+    var showWordsOnOpen = false
     func startShowingWords(_ id: AccountUUID) {
         selectedWallet = id
-        showingWords = true
-        askToOpen()
+        settingsPage = .phrase
+        showWordsOnOpen = true
+        sheet = .settings
     }
 
     /// Erasing one wallet: the lock opens first (the words are needed when
@@ -124,7 +128,7 @@ final class AppModel: ObservableObject {
         case .notAsked, .waiting: timeLockShown = true
         }
     }
-    func keepLocked() { asking = false; askingCode = false; timeLockShown = false; breakingGlass = false; adding = nil; showingWords = false; erasingWallet = false }
+    func keepLocked() { asking = false; askingCode = false; timeLockShown = false; breakingGlass = false; adding = nil; erasingWallet = false }
     func startTimeLockWait() { TimeLock.askToOpen(); timeLockShown = false; timeLockChanged += 1 }
     func cancelTimeLockRequest() { TimeLock.cancelRequest(); timeLockShown = false; timeLockChanged += 1 }
 
@@ -177,9 +181,6 @@ final class AppModel: ObservableObject {
             // The lock opened to add a wallet: that sheet closes it again.
             released = true
             sheet = .addWallet
-        } else if showingWords {
-            released = true
-            sheet = .walletWords
         } else if erasingWallet {
             released = true
             sheet = .eraseWallet
@@ -190,7 +191,7 @@ final class AppModel: ObservableObject {
         openToken = token
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(Self.openLimit * 1_000_000_000))
-            if lockOpen && openToken == token && sheet != .send && sheet != .signer && sheet != .addWallet && sheet != .walletWords && sheet != .eraseWallet { closeLock() }
+            if lockOpen && openToken == token && sheet != .send && sheet != .signer && sheet != .addWallet && sheet != .eraseWallet { closeLock() }
         }
     }
 
@@ -224,7 +225,6 @@ final class AppModel: ObservableObject {
         opened = nil
         mainOpened = nil
         adding = nil
-        showingWords = false
         erasingWallet = false
         askingCode = false
         timeLockShown = false
@@ -272,11 +272,10 @@ final class AppModel: ObservableObject {
     func closeLock() {
         guard !signing else { return }
         openToken = nil
-        if sheet == .send || sheet == .signer || sheet == .addWallet || sheet == .walletWords || sheet == .eraseWallet { sheet = nil }
+        if sheet == .send || sheet == .signer || sheet == .addWallet || sheet == .eraseWallet { sheet = nil }
         opened = nil
         mainOpened = nil
         adding = nil
-        showingWords = false
         erasingWallet = false
         asking = false
         askingCode = false

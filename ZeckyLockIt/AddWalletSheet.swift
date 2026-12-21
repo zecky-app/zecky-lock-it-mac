@@ -265,60 +265,6 @@ struct AddWalletSheet: View {
     }
 }
 
-/// The 24 words of an extra wallet on this Mac, shown after the main lock opened.
-struct WalletWordsSheet: View {
-    @ObservedObject var model: AppModel
-    @ObservedObject var engine: WalletEngine
-    let onClose: () -> Void
-
-    private var title: String {
-        guard let id = model.selectedWallet, let wallet = engine.macWallets.first(where: { $0.id == id }) else { return "Wallet" }
-        return WalletNames.name(for: wallet, fallback: "Wallet")
-    }
-
-    private var words: [String] {
-        (model.opened?.phrase ?? "").split(separator: " ").map(String.init)
-    }
-
-    var body: some View {
-        SheetScaffold(title: "\(title): words",
-                      subtitle: "Anyone with these 24 words can take this wallet's Zcash. Keep them offline.",
-                      width: 600, height: 520, onClose: onClose) {
-            VStack(alignment: .leading, spacing: 14) {
-                if words.count == 24 {
-                    HoldToReveal {
-                        VStack(alignment: .leading, spacing: 10) {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                            ForEach(Array(words.enumerated()), id: \.offset) { index, word in
-                                HStack(spacing: 6) {
-                                    Text("\(index + 1)").font(Theme.text(11)).foregroundStyle(Theme.muted)
-                                        .frame(width: 18, alignment: .trailing)
-                                    Text(word).font(Theme.text(13, weight: .medium))
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, 8).frame(height: 28)
-                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6))
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
-                            }
-                        }
-                            if let word = model.opened?.passphrase { TwentyFifthWordCard(word: word) }
-                        }
-                    }
-                    if let birthday = model.opened?.birthday {
-                        Text("Birthday block: \(birthday)").font(Theme.text(12)).foregroundStyle(Theme.muted)
-                    }
-                } else {
-                    Text("The words could not be opened. Close and open the lock again.")
-                        .font(Theme.text(13)).foregroundStyle(Theme.red)
-                }
-                Spacer()
-                PrimaryButton(title: "Done", action: onClose)
-            }
-        }
-        .hiddenFromCapture()
-    }
-}
-
 /// Erasing one wallet: which one, what it holds, and what happens, before
 /// anything is removed. Erase stays off until its name is typed.
 struct EraseWalletSheet: View {
