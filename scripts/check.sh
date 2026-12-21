@@ -16,15 +16,33 @@ if grep -nE 'kSecAttrSynchronizable as String: true|AfterFirstUnlock|kSecAttrAcc
   bad "weaker or synced Keychain protection"
 fi
 
-# The clipboard only for the receive address; the web only for the price.
-for f in $(grep -l 'NSPasteboard' *.swift); do [ "$f" = "ReceiveView.swift" ] || bad "clipboard used in $f"; done
+# The clipboard only for public things the owner copies or pastes on purpose,
+# never for words or keys that spend:
+#   ReceiveView       copy a receive address
+#   SendView          paste a list of payments (address, amount, note)
+#   SignerSheet       paste a signing device's viewing key; copy its address
+#   AttestedStatement copy this node's onion address
+clipboard_ok="ReceiveView.swift SendView.swift SignerSheet.swift AttestedStatement.swift"
+for f in $(grep -l 'NSPasteboard' *.swift); do
+  case " $clipboard_ok " in *" $f "*) ;; *) bad "clipboard used in $f";; esac
+done
 for f in $(grep -lE 'URLSession|URLRequest' *.swift); do [ "$f" = "PriceFeed.swift" ] || bad "web request in $f"; done
 if grep -n 'NSSharingService' *.swift; then bad "sharing sheet in the app"; fi
 
-# Programs and connections: only Go Max starts programs (its own two) and
-# connects to its node, and only on this Mac.
-for f in $(grep -lE 'Process\(\)|NWConnection\(' *.swift); do [ "$f" = "GoMaxNode.swift" ] || bad "program or connection outside GoMaxNode: $f"; done
-if grep -n 'NWConnection(host' GoMaxNode.swift | grep -v '"127.0.0.1"'; then bad "Go Max connects beyond this Mac"; fi
+# Programs and connections: only Lock it's own helpers, started from its
+# bundle after their fingerprint check, and connections on this Mac only:
+#   GoMaxNode          zakurad and zainod; their RPC and gRPC on 127.0.0.1
+#   AttestedStatement  Arti for Genuine node; its SOCKS port on 127.0.0.1
+#   WalletEngine       Arti for reading from an onion server (OnionGateway)
+process_ok="GoMaxNode.swift AttestedStatement.swift WalletEngine.swift"
+for f in $(grep -lE 'Process\(\)|NWConnection\(' *.swift); do
+  case " $process_ok " in *" $f "*) ;; *) bad "program or connection outside Lock it's helpers: $f";; esac
+done
+if grep -n 'NWConnection(host' *.swift | grep -v '"127.0.0.1"'; then bad "a connection beyond this Mac"; fi
+# A helper program only after its fingerprint check.
+for f in $process_ok; do
+  if grep -q 'Process()' "$f" && ! grep -qE 'verifiedHelper|NestedCode.check' "$f"; then bad "program started without its fingerprint check: $f"; fi
+done
 
 # The engine never logs.
 grep -q 'loggingPolicy: .noLogging' *.swift || bad "engine logging is not switched off"

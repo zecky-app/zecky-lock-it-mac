@@ -1673,7 +1673,6 @@ final class WalletEngine: ObservableObject {
         if case .error(let error) = state.syncStatus {
             let raw = "Engine: \(error) · engine tip \(state.latestBlockHeight), wallet \(state.fullyScannedHeight)"
             if problems.first?.message != raw { recordProblem(raw) }
-            NSLog("[testnet] %@", raw)
         }
         #endif
         if case .error(let error) = state.syncStatus, SyncMath.isDroppedConnection(String(describing: error)) {
