@@ -574,7 +574,7 @@ final class GoMaxNode: ObservableObject {
             try startZakura(p)
             holdAwake(true)
             try await waitForNode()
-            try startZaino(p)
+            try await startOwnZaino(p)
             startPolling()
         } catch {
             fail(error)
@@ -732,6 +732,8 @@ final class GoMaxNode: ObservableObject {
     }
 
     private func stopPrograms() async {
+        OwnHelpers.zainoServing = false
+        if onNode { engine?.holdForOwnNode() }
         let nodeWasRunning = zakura?.isRunning == true
         await stop(zaino)
         await stop(zakura)
@@ -828,6 +830,7 @@ final class GoMaxNode: ObservableObject {
     }
 
     private func fail(_ error: Error) {
+        OwnHelpers.zainoServing = false
         stopPolling()
         if support == .ended { Task { await expire() }; return }
         problem = (error as? LocalizedError)?.errorDescription ?? "Something went wrong."
@@ -961,9 +964,18 @@ final class GoMaxNode: ObservableObject {
                 fail(Failure("The light-wallet server keeps stopping. Its log is in the node's folder."))
                 return
             }
-            try? startZaino(p)
+            try? await startOwnZaino(p)
             return
         }
+
+        // The wallet reads from 127.0.0.1:8137 only while Lock it's own Zaino
+        // holds that port (audit WP4-02). Lost: the engine is cut off from it.
+        let own = await ownZainoListening()
+        let lost = OwnHelpers.zainoServing && !own
+        OwnHelpers.zainoServing = own
+        if lost, onNode { engine?.holdForOwnNode() }
+        // Lock it started on Go Max: the sync waited for this Zaino.
+        if own, onNode { await engine?.resumeOnOwnNode() }
 
         // Two days before this node version's stop: ask once (the home
         // screen opens the Go Max page). About an hour before it, as
@@ -1017,8 +1029,7 @@ final class GoMaxNode: ObservableObject {
             // Only once Zaino accepts connections: it needs a while after a
             // start, and Lock it would say it can't reach the node meanwhile.
             if !switchedToNode {
-                let listening = await LocalRPC.portOpen(GoMaxConfig.zainoPort)
-                steadyLooks = (fresh?.atTip == true && listening) ? steadyLooks + 1 : 0
+                steadyLooks = (fresh?.atTip == true && own) ? steadyLooks + 1 : 0
                 // An onion server chosen in Network stays: it is chosen for
                 // privacy, so the node does not take its place by itself.
                 if steadyLooks >= 3, missing == nil, !Server.isOnion { await switchToNode() }
@@ -1105,6 +1116,9 @@ final class GoMaxNode: ObservableObject {
     private func widen() async {
         guard let p = paths else { return }
         phase = .updating
+        // Zaino restarts: the wallet waits for the new one (audit WP4-02).
+        OwnHelpers.zainoServing = false
+        if onNode { engine?.holdForOwnNode() }
         do {
             await stop(zaino)
             await stop(zakura)
@@ -1114,7 +1128,7 @@ final class GoMaxNode: ObservableObject {
             startedOnFreePorts = await LocalRPC.portOpen(GoMaxConfig.rpcPort) == false
             try startZakura(p)
             try await waitForNode()
-            try startZaino(p)
+            try await startOwnZaino(p)
             widened = true
             retention = GoMaxConfig.retentionAtTip
             phase = .ready
@@ -1128,11 +1142,47 @@ final class GoMaxNode: ObservableObject {
 
     private var onNode: Bool { Server.host == GoMaxConfig.host && Server.port == GoMaxConfig.zainoPort }
 
+    /// Port 8137 is held by the Zaino this Lock it started (its keeper's
+    /// child), not by anything else on this Mac.
+    ///
+    /// When macOS does not let Lock it look, it falls back to the start:
+    /// the port was free just before Lock it started this Zaino, and Zaino
+    /// stops when it cannot take its port, so a Zaino still running after
+    /// 10 seconds with the port open holds it.
+    private func ownZainoListening() async -> Bool {
+        guard let keeper = zaino, keeper.isRunning else { return false }
+        let pid = keeper.processIdentifier
+        let check = await Task.detached { PortOwner.check(keeper: pid, port: GoMaxConfig.zainoPort) }.value
+        switch check {
+        case .answer(let held):
+            if portCheckNoted != "process" { portCheckNoted = "process"; AttestLog.write("Go Max: port 8137 checked by process") }
+            return held
+        case .cannotLook(let why):
+            if portCheckNoted != why { portCheckNoted = why; AttestLog.write("Go Max: port 8137 by process not readable (\(why)); using the start check") }
+            guard zainoPortWasFree, let started = zainoStartedAt, Date().timeIntervalSince(started) >= 10 else { return false }
+            return await LocalRPC.portOpen(GoMaxConfig.zainoPort)
+        }
+    }
+    private var portCheckNoted = ""
+    /// The port was free right before this Zaino was started, and when.
+    private var zainoPortWasFree = false
+    private var zainoStartedAt: Date?
+
+    /// Starts Zaino, noting whether its port was free just before.
+    private func startOwnZaino(_ p: Paths) async throws {
+        zainoPortWasFree = !(await LocalRPC.portOpen(GoMaxConfig.zainoPort))
+        zainoStartedAt = Date()
+        try startZaino(p)
+    }
+
     /// Lock it reads the chain from its own node from here on. The server
     /// before is kept, to go back to.
     private func switchToNode() async {
         switchedToNode = true
-        guard !onNode else { return }
+        // Already chosen (Lock it started on it): the engine waited on a
+        // closed address until Lock it's own Zaino held the port, and now
+        // connects (audit WP4-02).
+        guard !onNode else { await engine?.resumeOnOwnNode(); return }
         let host = Server.host, port = Server.port
         Self.previousServer = port == 443 ? host : "\(host):\(port)"
         Server.set(host: GoMaxConfig.host, port: GoMaxConfig.zainoPort)
@@ -1194,6 +1244,68 @@ final class GoMaxNode: ObservableObject {
 
 /// Zakura's JSON-RPC on this Mac, over a plain TCP connection to 127.0.0.1.
 /// Not the web: nothing here can reach another machine.
+/// Whether Lock it's own helpers serve their ports right now. Read by
+/// `Server.endpoint`: the wallet never reads from 127.0.0.1:8137 before
+/// Lock it's own Zaino holds it (audit WP4-02).
+enum OwnHelpers {
+    static var zainoServing = false
+}
+
+/// Which process holds a listening TCP port on this Mac (audit WP4-02,
+/// NEW-08). Lock it starts each helper under a small shell keeper, so the
+/// helper is the keeper's child. Nil when macOS does not let Lock it look.
+enum PortOwner {
+    // From <sys/proc_info.h>.
+    private static let listFDs: Int32 = 1          // PROC_PIDLISTFDS
+    private static let socketInfo: Int32 = 3       // PROC_PIDFDSOCKETINFO
+    private static let socketType: UInt32 = 2      // PROX_FDTYPE_SOCKET
+    private static let tcpKind: Int32 = 2          // SOCKINFO_TCP
+    private static let listenState: Int32 = 1      // TSI_S_LISTEN
+
+    static func heldByChild(of keeper: pid_t, port: Int) -> Bool? {
+        if case .answer(let held) = check(keeper: keeper, port: port) { return held }
+        return nil
+    }
+
+    enum Check: Equatable { case answer(Bool), cannotLook(String) }
+
+    /// The answer, or why macOS did not give one (for the log).
+    static func check(keeper: pid_t, port: Int) -> Check {
+        var children = [pid_t](repeating: 0, count: 64)
+        let n = proc_listchildpids(keeper, &children, Int32(children.count * MemoryLayout<pid_t>.size))
+        guard n >= 0 else { return .cannotLook("child list refused (errno \(errno))") }
+        let pids = children.prefix(min(Int(n), children.count)).filter { $0 > 0 }
+        guard !pids.isEmpty else { return .cannotLook("no child listed") }
+        var looked = false
+        for pid in pids {
+            guard let held = listens(pid: pid, port: port) else { continue }
+            looked = true
+            if held { return .answer(true) }
+        }
+        return looked ? .answer(false) : .cannotLook("\(pids.count) children, none readable (errno \(errno))")
+    }
+
+    /// Whether `pid` listens on TCP `port`; nil when it cannot be read.
+    static func listens(pid: pid_t, port: Int) -> Bool? {
+        let fdSize = MemoryLayout<proc_fdinfo>.stride
+        let needed = proc_pidinfo(pid, listFDs, 0, nil, 0)
+        guard needed > 0 else { return nil }
+        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / fdSize + 16)
+        let got = proc_pidinfo(pid, listFDs, 0, &fds, Int32(fds.count * fdSize))
+        guard got > 0 else { return nil }
+        for fd in fds.prefix(Int(got) / fdSize) where fd.proc_fdtype == socketType {
+            var info = socket_fdinfo()
+            let size = Int32(MemoryLayout<socket_fdinfo>.size)
+            guard proc_pidfdinfo(pid, fd.proc_fd, socketInfo, &info, size) > 0,
+                  info.psi.soi_kind == tcpKind else { continue }
+            let tcp = info.psi.soi_proto.pri_tcp
+            guard tcp.tcpsi_state == listenState else { continue }
+            if Int(UInt16(bigEndian: UInt16(truncatingIfNeeded: tcp.tcpsi_ini.insi_lport))) == port { return true }
+        }
+        return false
+    }
+}
+
 enum LocalRPC {
     /// The node's cookie as an Authorization line, read for every call:
     /// Zakura writes a new one at each start (audit WP4-01). Never logged.

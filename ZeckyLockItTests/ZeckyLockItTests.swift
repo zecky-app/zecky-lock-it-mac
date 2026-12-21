@@ -1156,6 +1156,25 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(GoMaxConfig.cookieFile?.lastPathComponent, ".cookie")
     }
 
+    /// WP4-02, NEW-08: Lock it can see which process listens on a port.
+    func testPortOwnerSeesOwnListener() throws {
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        defer { Darwin.close(fd) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = 0
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, length) } }
+        XCTAssertEqual(bound, 0)
+        XCTAssertEqual(Darwin.listen(fd, 1), 0)
+        _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.getsockname(fd, $0, &length) } }
+        let port = Int(UInt16(bigEndian: address.sin_port))
+        XCTAssertEqual(PortOwner.listens(pid: getpid(), port: port), true)
+        XCTAssertEqual(PortOwner.listens(pid: getpid(), port: port == 1 ? 2 : 1), false)
+    }
+
     func testGoMaxTomlStrings() {
         XCTAssertEqual(GoMaxConfig.tomlString(#"a "b" \c"#), #""a \"b\" \\c""#)
         XCTAssertEqual(GoMaxConfig.tomlString("x\ny"), #""x\u000Ay""#)

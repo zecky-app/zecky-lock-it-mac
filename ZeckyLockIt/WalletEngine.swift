@@ -88,6 +88,9 @@ enum Server {
         nodeKind(host) == .tailscaleIP && !Tailscale.isUp
     }
 
+    /// Lock it reads from Go Max's port (its own node's light-wallet server).
+    static var isGoMaxPort: Bool { host == GoMaxConfig.host && port == GoMaxConfig.zainoPort }
+
     /// A v3 onion address: 56 base32 characters, then ".onion".
     static func isOnion(_ host: String) -> Bool {
         let h = host.lowercased()
@@ -646,6 +649,14 @@ final class WalletEngine: ObservableObject {
             account = first
             await refreshSealedWallets()
             await refreshActivity()
+            // Go Max chosen: nothing is read from its port until Lock it's
+            // own Zaino holds it (audit WP4-02). Go Max starts the sync then.
+            if Server.isGoMaxPort && !OwnHelpers.zainoServing {
+                waitingForOwnNode = true
+                // The balance as last checked, from this Mac, while waiting.
+                if let balances = try? await synchronizer.getAccountsBalances() { applyBalances(balances) }
+                return true
+            }
             try await synchronizer.start(retry: false)
             // Ask the server for today's block right away, instead of
             // waiting until the engine has prepared its first batch.
@@ -1457,6 +1468,13 @@ final class WalletEngine: ObservableObject {
     func switchServer() async throws {
         guard let synchronizer else { return }
         status = .connecting
+        // Go Max's port before Lock it's own Zaino holds it: stop reading
+        // and wait; Go Max starts the sync once it does (audit WP4-02).
+        if Server.isGoMaxPort && !OwnHelpers.zainoServing {
+            holdForOwnNode()
+            return
+        }
+        waitingForOwnNode = false
         if Server.tailscaleNeededButDown { recordProblem(Tailscale.downText) }
         // An onion server is reached through Lock it's own Tor gateway,
         // which has to be up before the engine connects.
@@ -1487,6 +1505,32 @@ final class WalletEngine: ObservableObject {
         ZeckyNextUpgrade.shared.seen.map { String(format: "NU8 ahead (0x%08X)", $0) } ?? "same as the engine"
     }
     #endif
+
+    /// The sync waits until Lock it's own Zaino holds Go Max's port.
+    @Published private(set) var waitingForOwnNode = false
+
+    /// Stops reading from Go Max's port (its Zaino is not Lock it's own, or
+    /// not yet): the sync waits for `resumeOnOwnNode`.
+    func holdForOwnNode() {
+        guard let synchronizer, !waitingForOwnNode else { return }
+        synchronizer.stop()
+        waitingForOwnNode = true
+        status = .connecting
+    }
+
+    /// Lock it's own Zaino holds Go Max's port: the waiting sync starts.
+    func resumeOnOwnNode() async {
+        guard waitingForOwnNode, let synchronizer, Server.isGoMaxPort, OwnHelpers.zainoServing else { return }
+        waitingForOwnNode = false
+        do {
+            try await synchronizer.start(retry: true)
+            if networkHeight == 0, let tip = try? await synchronizer.latestHeight(), tip > 0, networkHeight == 0 {
+                networkHeight = tip
+            }
+        } catch {
+            status = .failed(String(describing: error))
+        }
+    }
 
     /// Removes the wallet database and everything the engine stored.
     func erase() async throws {
@@ -1795,6 +1839,13 @@ final class WalletEngine: ObservableObject {
         case .stopped: break
         case .error(let error): status = .failed(String(describing: error))
         }
+        applyBalances(state.accountsBalances)
+        if state.latestBlockHeight > 0 { self.networkHeight = Int(state.latestBlockHeight) }
+        refreshCheckedPercent()
+    }
+
+    /// The balances as the wallet database holds them (also before a sync).
+    private func applyBalances(_ balances: [AccountUUID: AccountBalance]) {
         var spendable: Int64 = 0
         var total: Int64 = 0
         var orchard: Int64 = 0
@@ -1806,7 +1857,7 @@ final class WalletEngine: ObservableObject {
         var signerSpendable: Int64 = 0
         var signerTotal: Int64 = 0
         var perSigner: [AccountUUID: (spendable: Int64, total: Int64)] = [:]
-        for (id, balance) in state.accountsBalances where id != account {
+        for (id, balance) in balances where id != account {
             var usable: Int64 = 0
             var all: Int64 = balance.unshielded.amount
             for pool in [balance.saplingBalance, balance.orchardBalance, balance.ironwoodBalance] {
@@ -1822,7 +1873,7 @@ final class WalletEngine: ObservableObject {
         self.signerSpendable = signerSpendable
         self.signerTotal = signerTotal
         self.signerBalances = perSigner
-        for (id, balance) in state.accountsBalances where id == account {
+        for (id, balance) in balances where id == account {
             orchard += balance.orchardBalance.total().amount
             unshielded += balance.unshielded.amount
             sapling += balance.saplingBalance.total().amount
@@ -1836,10 +1887,8 @@ final class WalletEngine: ObservableObject {
         self.spendable = spendable
         self.total = total
         self.orchardHeld = orchard
-        if state.latestBlockHeight > 0 { self.networkHeight = Int(state.latestBlockHeight) }
         self.outsideTheLock = unshielded
         self.pools = Pools(ironwood: ironwood, orchard: orchard, sapling: sapling, transparent: unshielded)
-        refreshCheckedPercent()
     }
 
     // MARK: How much is checked (the sync ring, as Lock it iPhone)
@@ -2072,6 +2121,9 @@ final class OnionGateway {
 
     private var process: Process?
     private var lifeline: Pipe?
+    /// The SOCKS port was free right before this Arti was started, and when.
+    private var portWasFree = false
+    private var startedAt: Date?
 
     private var root: URL? { GoMaxNode.folder?.appendingPathComponent("arti-reading", isDirectory: true) }
 
@@ -2095,12 +2147,23 @@ final class OnionGateway {
     func ready() async {
         if process?.isRunning != true {
             process = nil
+            portWasFree = !(await Self.listening(Self.socksPort))
+            startedAt = Date()
             guard start() else { OnionProxy.port = 0; return }
         }
+        let socks = Int(Self.socksPort)
         for _ in 0..<60 {
-            if await Self.listening(Self.socksPort) {
-                OnionProxy.port = Int(Self.socksPort)
-                return
+            // Only once this Arti holds the port: another program on it
+            // would get the onion traffic (audit NEW-08). When macOS does not
+            // let Lock it look, the start check: the port was free just
+            // before, and Arti stops when it cannot take it.
+            if await Self.listening(Self.socksPort), let keeper = process?.processIdentifier {
+                let held = await Task.detached(operation: { PortOwner.heldByChild(of: keeper, port: socks) }).value
+                let byStart = held == nil && portWasFree && Date().timeIntervalSince(startedAt ?? Date()) >= 5
+                if held == true || byStart {
+                    OnionProxy.port = Int(Self.socksPort)
+                    return
+                }
             }
             guard process?.isRunning == true else { break }
             try? await Task.sleep(nanoseconds: 500_000_000)
