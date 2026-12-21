@@ -87,6 +87,25 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Before 1.0 (target January 2027)
 
+- **The next network upgrade: how the safety net works (audit NEW-01,
+  21 Dec 2026, no code yet).** Today the engine's safety net knows
+  one branch ID only, NU8's (`ZeckyNextUpgrade.swift`, `decide`). Since
+  build 23 the engine builds NU8 itself, so that net no longer fires. At an
+  upgrade this engine does not know, every server on the new branch gives
+  "mismatch" and syncing stops completely (`ValidateServerAction.swift`):
+  safe for funds, but receiving stops too.
+  Decision (21 Dec 2026):
+  1. First choice: the Lock it build with the engine for that upgrade ships
+     before activation, as with NU8 (build 23 on activation day).
+  2. Once the upgrade has a published branch ID and height, the net is
+     moved to it (replacing NU8's, still one named ID only, forward only):
+     syncing and receiving go on, sending pauses with the upgrade's name in
+     the text.
+  3. Never "accept any unknown branch": an unknown branch keeps stopping.
+  4. The NU8 phase 1 height check (`NU8Check`, off) gets the same name
+     change, or is removed with step 2.
+  The NU8 text "receiving keeps working" stays true only with step 1 or 2.
+
 - **Zero Indexer** (Shielded Labs, v0.2.0): findings 9 Dec 2026 (a shim
   plus a hub that batches every 60 blocks; Lock it receives on a Sapling
   receiver; the Ironwood move is single-shot). Open: an Ironwood move's
