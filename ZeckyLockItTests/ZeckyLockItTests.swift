@@ -94,6 +94,7 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.breakGlass, .owner)
         XCTAssertEqual(LockRules.showPhrase, .owner)
         XCTAssertEqual(LockRules.erase, .owner)
+        XCTAssertEqual(LockRules.changeServer, .owner)
     }
 
     /// 19 Dec 2026: after a restart Lock it stayed on a node a day behind

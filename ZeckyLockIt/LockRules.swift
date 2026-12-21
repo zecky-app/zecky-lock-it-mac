@@ -30,6 +30,10 @@ enum LockRules {
     /// "Only send to saved addresses": on is stricter, off is weaker.
     static func addressRule(on: Bool) -> Need { on ? .nothing : .owner }
 
+    /// Choosing another server for reading the chain: it decides what the
+    /// wallet believes about the chain, so always the owner (audit WP2-06).
+    static let changeServer: Need = .owner
+
     /// "Send payments over Tor": on is stricter, off is weaker (audit WP2-06).
     static func torSending(on: Bool) -> Need { on ? .nothing : .owner }
 

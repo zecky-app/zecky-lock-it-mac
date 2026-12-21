@@ -840,7 +840,11 @@ struct SettingsView: View {
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line))
                 }
                 HStack(spacing: 12) {
-                    SecondaryButton(title: "Use this server") { Task { await applyServer() } }.frame(width: 170)
+                    SecondaryButton(title: "Use this server") {
+                        // The server decides what the wallet believes about
+                        // the chain: always the owner (audit WP2-06).
+                        Task { await guarded("change the Zcash server", { Task { await applyServer() } }) }
+                    }.frame(width: 170)
                     if let serverNote { Text(serverNote).font(Theme.text(12)).foregroundStyle(Theme.muted) }
                 }
                 Button(showNetworkWhy ? "Less" : "What the server sees") { showNetworkWhy.toggle() }
@@ -1493,7 +1497,7 @@ struct HowItWorks: View {
             "Genuine node (experimental, off unless you switch it on): wallets and other nodes that ask over Tor can check that this node is genuine Lock it on a real Mac, signed with Apple's App Attest. Each answer also carries a fingerprint of the chain, which may later help new nodes start faster; nothing uses that yet. Only public chain data is shared. Switching it on contacts Apple once from this Mac's internet address to set up a key; the key is the same in every answer, so answers can be linked to each other, and Apple could link this Mac's internet address to the node's onion address. New address makes a new key (one more contact with Apple).",
         ]),
         Chapter(title: "What others can see", icon: "server.rack", summary: "The server and the price.", essentials: [
-            "Lock it talks to one Zcash server (zec.rocks by default) over an encrypted connection. The server sees this Mac's internet address, never your words or your balance.",
+            "Lock it talks to one Zcash server (zec.rocks by default) over an encrypted connection. The server sees this Mac's internet address, never your words or your balance. Choosing another server in Settings › Network asks Touch ID (and your code, if you set one).",
         ], more: [
             "Your own node (Rock it) on a home or Tailscale address is reached without that layer: at home the traffic stays in your network, and Tailscale encrypts it on the way. A home address cannot prove it is your node; away from home use Rock it's Tailscale address.",
             "Value is off unless you choose a currency. Then, about every 15 minutes, Lock it asks two price sources picked at random (CoinPaprika, Kraken, Coinbase, CoinGecko) and shows a price only when they agree within 2%. The last agreed price stays, with its age once it is older than an hour. While payments go over Tor (the default), the price does too, so no source sees this Mac's internet address; every Lock it asks the same question, so the currency you chose is not revealed either.",
