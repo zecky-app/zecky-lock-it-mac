@@ -1,0 +1,5 @@
+# Keys that sign Zecky Lock it's commits, tags and release checksums (dev@zecky.app).
+# Verify a download's checksums with:
+#   ssh-keygen -Y verify -f allowed_signers -I dev@zecky.app -n file -s SHA256SUMS.sig < SHA256SUMS
+dev@zecky.app namespaces="git,file" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKy87HxSEheG8vEPhSs9u2KZCtVErAQfpmprtUJCZ2w7 commits up to 3a69cb0 (Nov 5, 2026)
+dev@zecky.app namespaces="git,file" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBVsBFyvIrNqBGbaX39EWh6sPlBFRSTEOy47+KMOB0Mn from ffd2b22 (Nov 6, 2026)
