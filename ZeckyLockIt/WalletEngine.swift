@@ -524,8 +524,21 @@ final class WalletEngine: ObservableObject {
 
     /// The network's latest block, from the engine's state.
     @Published var networkHeight: Int = 0 {
-        // The time lock counts blocks too, not only this Mac's clock.
-        didSet { if networkHeight > 0 { TimeLock.latestHeight = networkHeight } }
+        // The time lock counts blocks too, not only this Mac's clock; as
+        // reported only from a source it trusts (audit WP2-03).
+        didSet {
+            if networkHeight > 0 {
+                TimeLock.latestHeight = TimeLock.countedHeight(reported: networkHeight, trusted: heightCountsForTimeLock)
+            }
+        }
+    }
+
+    /// A built-in server over TLS, or Lock it's own Go Max node while its
+    /// verified helpers run.
+    private var heightCountsForTimeLock: Bool {
+        if Server.isBuiltIn { return true }
+        let onNode = Server.host == GoMaxConfig.host && Server.port == GoMaxConfig.zainoPort
+        return onNode && [.ready, .catchingUp].contains(GoMaxNode.shared.phase)
     }
 
     // How long until Zcash that is still confirming can be used, as on the

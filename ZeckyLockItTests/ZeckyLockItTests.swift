@@ -92,6 +92,18 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertNil(try KeyStore.read(service: service))
     }
 
+    /// WP2-03: only a trusted source's blocks count as reported; any other
+    /// counts no faster than the clock.
+    func testTimeLockCountsBlocksFromTrustedSources() {
+        let now = Date()
+        let estimate = Birthday.estimatedTip(now: now)
+        let farAhead = estimate + 1_000_000
+        XCTAssertEqual(TimeLock.countedHeight(reported: farAhead, trusted: false, now: now), estimate)
+        XCTAssertEqual(TimeLock.countedHeight(reported: estimate - 10, trusted: false, now: now), estimate - 10)
+        XCTAssertEqual(TimeLock.countedHeight(reported: farAhead, trusted: true, now: now), GoMaxSupport.plausibleMax(at: now))
+        XCTAssertEqual(TimeLock.countedHeight(reported: estimate + 5, trusted: true, now: now), estimate + 5)
+    }
+
     func testTimeLockRules() {
         for from in TimeLock.choices {
             for to in TimeLock.choices {

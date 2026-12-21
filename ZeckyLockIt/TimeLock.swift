@@ -14,9 +14,22 @@ import SwiftUI
 /// from the block height when they started, like the 48 hours of "lost my
 /// keys". Moving this Mac's clock forward alone opens nothing (audit, 22 Nov
 /// 2026). With no height known yet, nothing is ready.
+///
+/// Blocks count as reported only from the built-in servers (TLS) or Lock
+/// it's own Go Max node, as for "lost my keys". Any other server counts no
+/// faster than the clock's estimate, so it cannot finish the wait early by
+/// reporting a far-off height (audit WP2-03).
 enum TimeLock {
-    /// The network's latest height, as the wallet last saw it.
+    /// The network's latest height, as the time lock counts it
+    /// (`countedHeight`).
     static var latestHeight = 0
+
+    /// The height the time lock counts with: a trusted source's report,
+    /// capped by the clock plus a margin; any other source's no higher than
+    /// the clock's estimate.
+    static func countedHeight(reported: Int, trusted: Bool, now: Date = Date()) -> Int {
+        trusted ? ChainTip.plausible(reported, now: now) : min(reported, Birthday.estimatedTip(now: now))
+    }
 
     /// The wait has passed by the clock and by the blocks since `height`.
     static func passed(_ wait: TimeInterval, since start: Date, height: Int?, now: Date, tip: Int) -> Bool {
