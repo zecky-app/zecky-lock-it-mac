@@ -199,6 +199,15 @@ enum GoMaxSupport {
     static func asks(blocksLeft: Int?) -> Bool { blocksLeft.map { $0 <= askBlocks } ?? false }
     static func switchesAway(blocksLeft: Int?) -> Bool { blocksLeft.map { $0 <= switchBlocks } ?? false }
 
+    /// While the node catches up (more than `GoMaxPhase.catchingUpBlocks`
+    /// behind, after a restart or a long sleep), Lock it reads from its
+    /// server instead, and goes back to the node once it is steady at the
+    /// tip. Before, it stayed on a node a day behind and said "Up to date"
+    /// (seen 19 Dec 2026, BUILD_LIST build 25).
+    static func leavesNodeWhileCatchingUp(phase: GoMaxPhase, onNode: Bool) -> Bool {
+        phase == .catchingUp && onNode
+    }
+
     /// The owner's answer ("server" or "wait"), kept together with the stop
     /// height it was given for: the next node version asks again.
     static func answer(stored: String?, stopHeight: Int = stopHeight) -> String? {

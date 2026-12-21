@@ -975,6 +975,14 @@ final class GoMaxNode: ObservableObject {
             return
         }
 
+        // Catching up: the node is behind, so the wallet would read an old
+        // chain and say "Up to date". Back to the server until the node is
+        // steady at the tip; the steady looks below then switch over again.
+        if GoMaxSupport.leavesNodeWhileCatchingUp(phase: next, onNode: onNode) {
+            await restoreServer()
+            return
+        }
+
         // The node keeps only recent blocks. A wallet with older blocks
         // still to check reads those from its server: back there if Lock it
         // is on the node, and not onto the node until they are checked.

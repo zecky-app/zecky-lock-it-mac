@@ -96,6 +96,16 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.erase, .owner)
     }
 
+    /// 19 Dec 2026: after a restart Lock it stayed on a node a day behind
+    /// and said "Up to date". While the node catches up it reads from its
+    /// server, and only then.
+    func testWhileGoMaxCatchesUpLockItReadsFromItsServer() {
+        XCTAssertTrue(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .catchingUp, onNode: true))
+        XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .catchingUp, onNode: false))
+        XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .ready, onNode: true))
+        XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .syncing, onNode: true))
+    }
+
     /// Audits WP2-06 and ENG-01: "Send payments over Tor" went off with no
     /// owner check, and a waiting payment's retries then left in the clear.
     func testSwitchingTorSendingOffAsksTheOwnerAndWarnsWhileAPaymentWaits() {
