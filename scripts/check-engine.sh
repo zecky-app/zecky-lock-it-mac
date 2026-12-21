@@ -34,7 +34,8 @@ set -euo pipefail
 # the owner's Mac (Xcode 27.3) and placed in LocalPackages by hand: there is
 # no release file for it yet, so Package.swift still names the zecky.5 one
 # (only checked as text here; LocalPackages is what the build uses).
-ENGINE_TAG="v4.0.0-zecky.5 + onion-socks + nu8"
+# Tagged v4.0.0-zecky.6 (signed, 17 Dec 2026); checked below.
+ENGINE_TAG="v4.0.0-zecky.6"
 ENGINE_COMMIT="9c06295b0e00277f7ffce095c13fadea3f860b34"
 SWIFTPM_ZIP_SHA256="35a3e6829555d4a3f5a5b0aafea5577318e8f81d8b27ec6a2de98ce76ba15a7c"
 MAC_LIB_SHA256="df7b546a50fd6aabb44727914f91a19a6ccb05f58c52b060a958d5a88dc58648"
@@ -48,7 +49,12 @@ sha() { /usr/bin/shasum -a 256 "$1" | cut -d ' ' -f 1; }
 [ -d "$E/.git" ] || fail "the engine folder ~/Documents/ZeckyEngine/zecky-engine is missing."
 got=$(git -C "$E" rev-parse HEAD)
 [ "$got" = "$ENGINE_COMMIT" ] || fail "the engine is at commit ${got:0:7}, not $ENGINE_TAG (${ENGINE_COMMIT:0:7})."
-[ -z "$(git -C "$E" status --porcelain --untracked-files=no)" ] || fail "the engine source has local changes."
+# The tag names exactly that commit (signed by the owner, 17 Dec 2026).
+[ "$(git -C "$E" rev-parse -q --verify "$ENGINE_TAG^{commit}")" = "$ENGINE_COMMIT" ] || fail "the tag $ENGINE_TAG does not name ${ENGINE_COMMIT:0:7}."
+# No local changes, and no new files either: an untracked source file would
+# be built in without being in the commit (audit WP6-02). Build output is in
+# .gitignore, so it does not count.
+[ -z "$(git -C "$E" status --porcelain)" ] || fail "the engine folder has local changes or new files."
 grep -q "checksum: \"$SWIFTPM_ZIP_SHA256\"" "$E/Package.swift" || fail "Package.swift does not pin the $ENGINE_TAG release file's checksum."
 
 # The release file is not downloadable yet, so the engine comes from a copy
