@@ -304,12 +304,21 @@ enum WalletFiles {
     }
 }
 
-/// The chain height, asked once, without any wallet.
+/// The chain height, asked once, without any wallet. Used as a new wallet's
+/// birthday and as the top for a restore's estimate, so it is never taken
+/// above what the clock allows: a server reporting a far-off height would
+/// otherwise start a wallet past its own payments (audit WP1-02).
 enum ChainTip {
     static func latest() async throws -> Int {
         let base = try WalletFiles.base("ChainTip")
         let synchronizer = SDKSynchronizer(initializer: WalletFiles.initializer(base: base, alias: .custom("chaintip")))
-        return try await synchronizer.latestHeight()
+        return plausible(try await synchronizer.latestHeight())
+    }
+
+    /// A reported height, capped by the clock's estimate plus a margin
+    /// (`GoMaxSupport.plausibleMax`, the cap Go Max already uses).
+    static func plausible(_ reported: Int, now: Date = Date()) -> Int {
+        min(reported, GoMaxSupport.plausibleMax(at: now))
     }
 }
 

@@ -97,6 +97,15 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.changeServer, .owner)
     }
 
+    /// Audit WP1-02: a new wallet's birthday was whatever height the server
+    /// said. A height far above what the clock allows is capped.
+    func testANewWalletsBirthdayIsNeverAboveWhatTheClockAllows() {
+        let now = Date()
+        let limit = GoMaxSupport.plausibleMax(at: now)
+        XCTAssertEqual(ChainTip.plausible(limit + 1_000_000, now: now), limit)
+        XCTAssertEqual(ChainTip.plausible(limit - 10, now: now), limit - 10)
+    }
+
     /// 19 Dec 2026: after a restart Lock it stayed on a node a day behind
     /// and said "Up to date". While the node catches up it reads from its
     /// server, and only then.
