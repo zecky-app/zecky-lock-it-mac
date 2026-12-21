@@ -294,10 +294,10 @@ struct EraseWalletSheet: View {
         return engine.signerBalances[account.id]?.total ?? 0
     }
 
-    private var needsSecret: Bool {
-        if case .handOver = kind { return WalletVault.needsSecret }
-        return false
-    }
+    /// The code (or Lock it password) for every kind of erase, checked
+    /// before anything is removed (audit WP1-01).
+    private var needsSecret: Bool { WalletVault.needsSecret }
+    private var isHandOver: Bool { if case .handOver = kind { return true }; return false }
 
     private var confirmed: Bool {
         typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name.lowercased()
@@ -323,8 +323,10 @@ struct EraseWalletSheet: View {
                 if needsSecret {
                     SecureField(WalletVault.usesPassword ? "Your Lock it password" : "Your Zecky code", text: $secret)
                         .textFieldStyle(.roundedBorder)
-                    Text("The lock passes to the next wallet with the same code.")
-                        .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                    if isHandOver {
+                        Text("The lock passes to the next wallet with the same code.")
+                            .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                    }
                 }
                 Text("Type \(name) to confirm").font(Theme.text(12, weight: .medium))
                 TextField(name, text: $typed).textFieldStyle(.roundedBorder).autocorrectionDisabled()
@@ -377,8 +379,10 @@ struct EraseWalletSheet: View {
         defer { working = false }
         do {
             try await model.eraseWallet(id, secret: needsSecret ? secret : nil)
+        } catch WalletVault.Failure.cancelled {
+            problem = "Not confirmed, so nothing was erased."
         } catch {
-            problem = "Stopped: \(error)"
+            problem = "Stopped, nothing was erased: \(error)"
         }
     }
 

@@ -404,7 +404,11 @@ final class AppModel: ObservableObject {
 
     /// Erases one wallet (nil: the one holding the lock), after the owner
     /// confirmed it on its page. The lock is open: its words are in memory.
+    /// Every kind asks again first: Touch ID or the Mac password, never the
+    /// confirmation from unlocking, and the code (or Lock it password) is
+    /// checked by the chip before anything is removed (audit WP1-01).
     func eraseWallet(_ id: AccountUUID?, secret: String?) async throws {
+        _ = try await WalletVault.unseal(reason: "erase this wallet", code: secret, fresh: true)
         switch eraseKind(id) {
         case .sealed:
             guard let id else { return }
