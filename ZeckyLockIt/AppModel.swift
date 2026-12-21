@@ -356,9 +356,14 @@ final class AppModel: ObservableObject {
             let birthday = try await ChainTip.latest()
             let phrase = try Mnemonic.phrase(from: Entropy.secure(32))
             let wallet = StoredWallet(phrase: phrase, birthday: birthday, passphrase: passphrase)
-            try WalletVault.save(wallet, password: lockItPassword)
-            lockItPassword = nil
+            // Marked before the save: a crash between the two used to leave
+            // a sealed wallet whose words were never shown (audit WP1-07).
+            // Without a saved wallet the mark is never read (launch checks
+            // WalletVault.exists first), and a failed save takes it back.
             WalletVault.phraseUnconfirmed = true
+            do { try WalletVault.save(wallet, password: lockItPassword) }
+            catch { WalletVault.phraseUnconfirmed = false; throw error }
+            lockItPassword = nil
             screen = .backup(wallet)
         } catch let failure as Entropy.Failure {
             message = failure.description
