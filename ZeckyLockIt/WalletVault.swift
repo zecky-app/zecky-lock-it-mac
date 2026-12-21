@@ -218,7 +218,8 @@ enum WalletVault {
     ///
     /// `fresh: false` may use the confirmation from unlocking Lock it (the
     /// session), so opening the lock right after needs no second prompt.
-    /// Showing the words, erasing and changing the code always ask fresh.
+    /// Showing the words, erasing, changing the code and breaking the glass
+    /// always ask fresh.
     static func unseal(reason: String, code: String? = nil, fresh: Bool = true) async throws -> StoredWallet {
         if needsSecret {
             guard code != nil else { throw Failure.codeNeeded }

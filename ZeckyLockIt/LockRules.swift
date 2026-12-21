@@ -39,6 +39,14 @@ enum LockRules {
     /// Breaking the glass skips the time lock: always the owner.
     static let breakGlass: Need = .owner
 
+    /// Whether opening the lock asks the owner again (Touch ID or the Mac
+    /// password) instead of using the confirmation from unlocking Lock it.
+    /// Breaking the glass always does, whatever "Ask again when opening the
+    /// lock" says (audit WP2-01, 25 Nov 2026).
+    static func freshWhenOpening(askOpeningLock: Bool, breakingGlass: Bool) -> Bool {
+        askOpeningLock || (breakingGlass && breakGlass == .owner)
+    }
+
     /// Showing the 24 words and erasing: always the owner, never the
     /// confirmation already given when unlocking. Showing the words (and
     /// the viewing key) also waits for the time lock, like opening the lock

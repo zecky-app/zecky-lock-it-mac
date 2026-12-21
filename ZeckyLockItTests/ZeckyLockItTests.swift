@@ -96,6 +96,17 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.erase, .owner)
     }
 
+    /// Audit WP2-01: Break the glass reused the confirmation from unlocking
+    /// Lock it, so with "Ask again when opening the lock" off it opened past
+    /// the time lock with no Touch ID at all. Now it always asks fresh.
+    func testBreakingTheGlassAlwaysAsksTheOwnerAgain() {
+        XCTAssertTrue(LockRules.freshWhenOpening(askOpeningLock: false, breakingGlass: true))
+        XCTAssertTrue(LockRules.freshWhenOpening(askOpeningLock: true, breakingGlass: true))
+        XCTAssertTrue(LockRules.freshWhenOpening(askOpeningLock: true, breakingGlass: false))
+        // An ordinary opening still follows the owner's choice.
+        XCTAssertFalse(LockRules.freshWhenOpening(askOpeningLock: false, breakingGlass: false))
+    }
+
     // MARK: Network
 
     func testOwnNodeRangesMatchTheIPhone() {

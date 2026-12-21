@@ -150,7 +150,8 @@ final class AppModel: ObservableObject {
     /// Unseals for this opening. Returns what to show, or nil when open.
     func unsealToOpen(code: String?) async -> String? {
         do {
-            let main = try await WalletVault.unseal(reason: "open the lock", code: code, fresh: Keys.askOpeningLock)
+            let fresh = LockRules.freshWhenOpening(askOpeningLock: Keys.askOpeningLock, breakingGlass: breakingGlass)
+            let main = try await WalletVault.unseal(reason: breakingGlass ? "break the glass" : "open the lock", code: code, fresh: fresh)
             mainOpened = main
             opened = main
             // A handover of the lock that stopped half-way is finished or undone.

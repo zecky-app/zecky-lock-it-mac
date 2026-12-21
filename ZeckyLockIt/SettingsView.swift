@@ -329,7 +329,7 @@ struct SettingsView: View {
             }
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line))
-            Text("Always asked, whatever you choose: showing the recovery phrase and erasing. Making a key stricter needs nothing; weakening one asks you first. The time lock is its own setting under Security. The keys and the time lock apply to every wallet on this Mac.")
+            Text("Always asked, whatever you choose: showing the recovery phrase, erasing and breaking the glass. Making a key stricter needs nothing; weakening one asks you first. The time lock is its own setting under Security. The keys and the time lock apply to every wallet on this Mac.")
                 .font(Theme.text(11)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1438,12 +1438,12 @@ struct HowItWorks: View {
         ]),
         Chapter(title: "Keys to the lock", icon: "key.fill", summary: "Up to four checks before Zcash leaves. You choose.", essentials: [
             "1 Opening Zecky, 2 Opening the lock (with an optional six-digit Zecky code), 3 Really open the lock?, 4 Security key.",
-            "Showing your 24 words and erasing always ask, whatever you choose. Making a key stricter goes straight through; weakening one asks you first.",
+            "Showing your 24 words, erasing and breaking the glass always ask, whatever you choose. Making a key stricter goes straight through; weakening one asks you first.",
         ], more: [
             "Touch ID always falls back to your Mac password, so anyone who knows that password passes Touch ID too. The Zecky code is the secret only you know; this Mac's Secure Enclave checks it itself.",
             "Key 4 is a security key, such as a YubiKey, touched before each payment you send. Lock it checks its signature itself; nothing goes over the internet. Pair a key on each device.",
             "With a backup key you can also ask a key before your 24 words are shown. Lost every key? \"Lost my keys\" removes them after 48 hours and 48 hours of Zcash blocks, only on a built-in server; any of your keys can cancel it before then.",
-            "With a time lock, opening has to be asked for 24 hours, 3 or 7 days ahead. The wait counts in hours and in Zcash blocks, so setting this Mac's clock forward does not shorten it; shortening or switching off the time lock waits the same way. In an emergency, Break the glass opens straight away and stays on record. A time lock does not stop someone who has your 24 words.",
+            "With a time lock, opening has to be asked for 24 hours, 3 or 7 days ahead. The wait counts in hours and in Zcash blocks, so setting this Mac's clock forward does not shorten it; shortening or switching off the time lock waits the same way. In an emergency, Break the glass opens straight away, always after Touch ID or your Mac password (and your code, if you set one), and stays on record. A time lock does not stop someone who has your 24 words.",
             "The lock and the time lock cover the Zcash on this Mac. A wallet paired with a signing device (Cupcake or Keystone) keeps its key on that device, never on this Mac. Every payment from it is checked and signed there, over QR codes only: no cable, no Bluetooth. The Mac's lock and time lock do not stand in front of it; the device is the lock.",
             "After three wrong Zecky codes, each try waits longer, up to an hour. Lock it keeps that count itself, so it slows guessing in Lock it; the Secure Enclave checks the code. With a Lock it password instead of Touch ID, that password's strength is what protects your words: choose a long one.",
             "Every change is listed in Activity › The lock.",
