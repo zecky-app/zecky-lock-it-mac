@@ -18,7 +18,8 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
     Most likely the Mac slept in the middle of a sync (about 03:40); not
     proven. Look at the engine's block stream after sleep. Meanwhile "quit
     and open again" is the first answer to a stuck report.
-  - **Build 25, first: "Up to date" while Go Max catches up (19 Dec).** After
+  - **Fixed for build 25 (commit `ee795b5`, 21 Dec, checked by hand): "Up
+    to date" while Go Max catches up (19 Dec).** After
     a restart with Go Max on, Lock it stays on the node while the node
     catches up (it was a day behind) and says "Up to date · Go Max" until
     the node is at the tip; new payments show late. How Zecky works says
@@ -80,6 +81,15 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 - **Internal security review, round 1**: one work package at a time, keys
   and sending first. Its report is published with 1.0. It is not an
   outside audit.
+  - **Mac, report at build 23 (17 Dec): all six P1 rows fixed for build 25**
+    (21 Dec, 172 tests green): WP2-01 `cf7678c`, WP2-02 `0780437`, WP1-01
+    `3f4b6c3`, WP3-02 `e686768`, ENG-01 + WP2-06 (Tor switch) `eaced0c`,
+    NEW-01 written down `07ca77c`. Also four small P2 rows: WP2-06 (server)
+    `a9969ed`, WP1-07 `c5d80b5`, WP7-02 `72da6fe`, WP1-02 `df076f4`.
+  - Left from that report: the other P2 rows (WP2-03, WP2-04, WP2-05,
+    WP1-03, WP4-01, WP4-02 + NEW-08, WP5-01, WP5-02, WP7-01, NEW-02,
+    NEW-03, WP6-01, WP6-02 + NEW-05) and P3; see `Zecky review/round-01/
+    mac/build-23/fix-list.md`.
 - Polish: a first onion connection sometimes needs a second try (Tor's
   first start); the "Zcash arrived on your transparent address" alert can
   show on the lock screen with the amount and an extra OK button (since
