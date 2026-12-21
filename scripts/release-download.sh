@@ -81,7 +81,10 @@ resign "$APP"
 /usr/bin/codesign --verify --deep --strict "$APP" || die "the signature does not verify."
 for f in "$APP"/Contents/MacOS/* "$APP"/Contents/Frameworks/*.framework/Versions/A; do
   [ -e "$f" ] || continue
-  /usr/bin/codesign -dvv "$f" 2>&1 | grep -q "^Timestamp=" || die "$(basename "$f") has no secure timestamp."
+  # Read first, then search: with pipefail, grep -q ending the pipe early
+  # would make codesign's exit count as a failure.
+  info=$(/usr/bin/codesign -dvv "$f" 2>&1 || true)
+  grep -q "^Timestamp=" <<<"$info" || die "$(basename "$f") has no secure timestamp."
 done
 # The helpers still match their fingerprints (Lock it refuses them otherwise).
 for h in zakurad zainod arti; do
