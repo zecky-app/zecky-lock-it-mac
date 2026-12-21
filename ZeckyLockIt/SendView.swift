@@ -432,7 +432,7 @@ struct SendComposer: View {
                         .textSelection(.enabled)
                 }
                 receiptRow(plan.toSelf ? "Arrives at your address" : "They receive", money(plan.amount))
-                receiptRow("Network fee", Amount.text(plan.fee, unit))
+                receiptRow("Network fee", Amount.exact(plan.fee, unit))
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 8)
                 receiptRow("Total sent", money(total), strong: true)
                 if let note = plan.memo {
@@ -896,8 +896,10 @@ struct SendComposer: View {
     }
 
     /// "0.5 ZEC · ≈ $12.30" when a currency is chosen.
+    /// The receipt shows every digit, never "<0.001" (audit WP7-02), as the
+    /// receipt for several recipients already does.
     private func money(_ zatoshi: Int64) -> String {
-        Amount.text(zatoshi, unit) + (prices.value(of: zatoshi).map { "  \($0)" } ?? "")
+        Amount.exact(zatoshi, unit) + (prices.value(of: zatoshi).map { "  \($0)" } ?? "")
     }
 
     /// "1.25" or "1,25" ZEC → 125,000,000; "1,500" zats → 1,500. An amount
