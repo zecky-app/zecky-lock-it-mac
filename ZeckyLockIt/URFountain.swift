@@ -1077,6 +1077,12 @@ final class FountainDecoder {
     private func validatePart(_ part: FountainEncoder.Part) -> Bool {
         // If this is the first part we've seen
         if expectedFragmentIndexes == nil {
+            // Its lengths must fit together before anything is recorded: a
+            // part claiming more message than its fragments can hold made
+            // joinFragments remove a negative count and crash (audit WP3-02).
+            guard Self.lengthsFit(seqLen: part.seqLen, fragmentLen: part.data.count, messageLen: part.messageLen) else {
+                return false
+            }
             // Record the things that all the other parts we see will have to match to be valid.
             expectedFragmentIndexes = Set(0 ..< part.seqLen)
             expectedMessageLen = part.messageLen
@@ -1097,11 +1103,21 @@ final class FountainDecoder {
         return true
     }
 
-    // Join all the fragments of a message together, throwing away any padding
+    /// Whether `seqLen` fragments of `fragmentLen` bytes can hold a message
+    /// of `messageLen` bytes (audit WP3-02). Overflow counts as no.
+    static func lengthsFit(seqLen: Int, fragmentLen: Int, messageLen: Int) -> Bool {
+        guard seqLen >= 1, fragmentLen >= 1, messageLen >= 1 else { return false }
+        let (room, overflow) = seqLen.multipliedReportingOverflow(by: fragmentLen)
+        return !overflow && room >= messageLen
+    }
+
+    // Join all the fragments of a message together, throwing away any padding.
+    // Never removes a negative count: a short message is returned as it is,
+    // and its checksum then refuses it (audit WP3-02).
     static func joinFragments(_ fragments: [Data], messageLen: Int) -> Data {
         var message = Data(fragments.joined())
         let padding = message.count - messageLen
-        message.removeLast(padding)
+        if padding > 0 { message.removeLast(padding) }
         return message
     }
 }

@@ -1608,6 +1608,26 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertThrowsError(try decoder.receive("ur:zcash-pczt/1-3/\(zero)"))
     }
 
+    /// Audit WP3-02: a part saying "1 part, 100 bytes" with 1 byte of data
+    /// completed at once, and joining it removed -99 bytes: a crash while
+    /// scanning. Now such a part is ignored and nothing crashes.
+    func testAPartClaimingMoreThanItsFragmentsHoldIsIgnored() throws {
+        typealias Part = FountainEncoder.Part
+        let bad = Part(seqNum: 1, seqLen: 1, messageLen: 100, checksum: 1, data: Data([1]))
+        let decoder = SealItURDecoder(expectedType: "zcash-pczt")
+        let body = Bytewords.encode(bad.cbor, style: .minimal)
+        let done = try? decoder.receive("ur:zcash-pczt/1-1/\(body)")
+        XCTAssertNotEqual(done, true)
+        // The two checks on their own.
+        XCTAssertFalse(FountainDecoder.lengthsFit(seqLen: 1, fragmentLen: 1, messageLen: 100))
+        XCTAssertFalse(FountainDecoder.lengthsFit(seqLen: 3, fragmentLen: 0, messageLen: 1))
+        XCTAssertFalse(FountainDecoder.lengthsFit(seqLen: Int.max, fragmentLen: 2, messageLen: 1))
+        XCTAssertTrue(FountainDecoder.lengthsFit(seqLen: 3, fragmentLen: 3, messageLen: 9))
+        XCTAssertTrue(FountainDecoder.lengthsFit(seqLen: 4, fragmentLen: 3, messageLen: 10))
+        XCTAssertEqual(FountainDecoder.joinFragments([Data([1, 2])], messageLen: 5), Data([1, 2]))
+        XCTAssertEqual(FountainDecoder.joinFragments([Data([1, 2, 0])], messageLen: 2), Data([1, 2]))
+    }
+
     /// Audit 22 Nov 2026: the time lock used only this Mac's clock. Now the
     /// wait must pass by the clock and by the blocks (25 s each) since it
     /// started, as the 48 hours of "lost my keys".
