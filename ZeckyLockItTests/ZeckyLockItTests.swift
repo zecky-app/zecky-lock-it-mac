@@ -98,6 +98,16 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.changeServer, .owner)
     }
 
+    /// Audit NEW-03: a 100.64/10 server is used without TLS only while
+    /// Tailscale (a utun interface with a 100.64/10 address) is up here.
+    func testATailscaleAddressNeedsTailscaleUpOnThisMac() {
+        XCTAssertTrue(Tailscale.hasTailnetAddress([(name: "en0", ipv4: "192.168.1.5"), (name: "utun4", ipv4: "100.101.102.103")]))
+        XCTAssertFalse(Tailscale.hasTailnetAddress([(name: "en0", ipv4: "100.70.1.2")]), "CGNAT on Wi-Fi is not Tailscale")
+        XCTAssertFalse(Tailscale.hasTailnetAddress([(name: "utun2", ipv4: "10.8.0.2")]), "another VPN")
+        XCTAssertFalse(Tailscale.hasTailnetAddress([(name: "utun4", ipv4: "100.128.0.1")]), "outside 100.64/10")
+        XCTAssertFalse(Tailscale.hasTailnetAddress([]))
+    }
+
     /// Audit WP7-01: hiding from capture was one on/off switch; closing one
     /// hidden view showed another that was still open. Now it is counted.
     func testScreenCaptureStaysHiddenWhileAnyHiddenViewIsOpen() {

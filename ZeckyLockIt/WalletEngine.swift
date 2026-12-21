@@ -71,8 +71,21 @@ enum Server {
     /// A server at a .onion address is reached as a Tor onion service,
     /// without TLS: Tor itself encrypts the connection end to end, and the
     /// address is the server's key.
+    ///
+    /// A Tailscale address (100.64/10) is reached without TLS only while
+    /// Tailscale runs on this Mac: the same range is used by carrier-grade
+    /// NAT, where the traffic would cross the carrier's network in plain
+    /// text (audit NEW-03). Without it, Lock it does not connect at all:
+    /// port 1 on this Mac, where nothing listens, as for an onion server
+    /// without Tor.
     static var endpoint: LightWalletEndpoint {
-        LightWalletEndpoint(address: host, port: port, secure: !isHomeNode(host) && !isOnion(host))
+        if tailscaleNeededButDown { return LightWalletEndpoint(address: "127.0.0.1", port: 1, secure: false) }
+        return LightWalletEndpoint(address: host, port: port, secure: !isHomeNode(host) && !isOnion(host))
+    }
+
+    /// The chosen server is a Tailscale address, and Tailscale is not up here.
+    static var tailscaleNeededButDown: Bool {
+        nodeKind(host) == .tailscaleIP && !Tailscale.isUp
     }
 
     /// A v3 onion address: 56 base32 characters, then ".onion".
@@ -304,6 +317,41 @@ enum WalletFiles {
             isTorEnabled: false,
             isExchangeRateEnabled: false
         )
+    }
+}
+
+/// Whether Tailscale runs on this Mac: an interface (utun…) holds an IPv4
+/// address in 100.64.0.0/10 (audit NEW-03). Read from the system each time.
+enum Tailscale {
+    static var isUp: Bool { hasTailnetAddress(interfaces()) }
+
+    static let downText = "Tailscale is not running on this Mac, so Lock it does not connect to your node's Tailscale address (it would not be encrypted on the way). Start Tailscale, or choose another server in Settings › Network."
+
+    /// True when a tunnel interface holds an address in 100.64.0.0/10.
+    static func hasTailnetAddress(_ interfaces: [(name: String, ipv4: String)]) -> Bool {
+        interfaces.contains { item in
+            guard item.name.hasPrefix("utun") else { return false }
+            let n = item.ipv4.split(separator: ".").compactMap { Int($0) }
+            return n.count == 4 && n[0] == 100 && (64...127).contains(n[1])
+        }
+    }
+
+    private static func interfaces() -> [(name: String, ipv4: String)] {
+        var list: [(name: String, ipv4: String)] = []
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0, let start = first else { return [] }
+        defer { freeifaddrs(first) }
+        var item: UnsafeMutablePointer<ifaddrs>? = start
+        while let current = item {
+            if let address = current.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) {
+                var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    list.append((String(cString: current.pointee.ifa_name), String(cString: text)))
+                }
+            }
+            item = current.pointee.ifa_next
+        }
+        return list
     }
 }
 
@@ -561,6 +609,7 @@ final class WalletEngine: ObservableObject {
                     .store(in: &cancellables)
             }
             status = .connecting
+            if Server.tailscaleNeededButDown { recordProblem(Tailscale.downText) }
             switch try await synchronizer.prepare(with: seed, walletBirthday: birthday, name: "Zecky", keySource: nil) {
             case .success: break
             case .seedRequired: return false
@@ -1382,6 +1431,7 @@ final class WalletEngine: ObservableObject {
     func switchServer() async throws {
         guard let synchronizer else { return }
         status = .connecting
+        if Server.tailscaleNeededButDown { recordProblem(Tailscale.downText) }
         // An onion server is reached through Lock it's own Tor gateway,
         // which has to be up before the engine connects.
         let onion = Server.isOnion
