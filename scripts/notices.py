@@ -39,6 +39,28 @@ def go_max():
             "Both programs are built with their Rust dependencies, each under its own open-source license; every crate is listed in "
             "each project's Cargo.lock.", ""]
 
+def built_in():
+    """Arti (Tor), the YubiKey libraries and URKit's fountain code: built
+    into the app from pinned sources, not Swift packages (audit WP6-07)."""
+    return ["## Arti 2.9.0 (Tor)", "",
+            "The Tor Project's Tor in Rust (crates.io arti 2.9.0), built from source and unchanged, for sending over Tor, onion "
+            "servers and the Genuine node. Licensed under MIT OR Apache-2.0; used here under the Apache License, Version 2.0 "
+            "(full text in the Zakura section above). Built with its Rust dependencies, each under its own open-source license; "
+            "every crate is listed in its Cargo.lock.", "",
+            "## libfido2 1.17.0", "",
+            "Yubico's FIDO2 library (github.com/Yubico/libfido2), for the 25th word on a YubiKey:", "",
+            "```", read("libfido2-LICENSE").strip(), "```", "",
+            "## libcbor 0.14.1", "",
+            "CBOR library used by libfido2 (github.com/PJK/libcbor):", "",
+            "```", read("libcbor-LICENSE").strip(), "```", "",
+            "## OpenSSL 3.5.10", "",
+            "Used by libfido2 for its cryptography. Copyright (c) 1998-2026 The OpenSSL Project Authors. Licensed under the Apache "
+            "License, Version 2.0 (full text in the Zakura section above).", "",
+            "## URKit 15.1.0 (fountain codes and Bytewords)", "",
+            "Parts of Blockchain Commons' URKit (github.com/BlockchainCommons/URKit), copied into Lock it for the animated QR codes "
+            "of Seal it and Keystone, with small changes:", "",
+            "```", read("urkit-LICENSE").strip(), "```", ""]
+
 def main(checkouts):
     root = os.path.join(os.path.dirname(__file__), "..")
     resolved = json.load(open(os.path.join(root, "ZeckyLockIt.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")))
@@ -46,10 +68,11 @@ def main(checkouts):
     out = ["# Acknowledgements", "",
            "Zecky Lock it for Mac includes the open-source software below. Only what is linked into the app is listed.", "",
            "## Zcash engine", "",
-           "The Zecky engine v4.0.0-zecky.5 is the official zcash-swift-wallet-sdk 4.0.0 (MIT, Electric Coin Company and contributors) "
-           "adapted to the NU7 releases of librustzcash, the Zcash developers' own core, and its Rust dependencies, published under "
+           "The Zecky engine v4.0.0-zecky.6 is the official zcash-swift-wallet-sdk 4.0.0 (MIT, Electric Coin Company and contributors) "
+           "adapted to the NU8 releases of librustzcash, the Zcash developers' own core, and its Rust dependencies, published under "
            "MIT OR Apache-2.0. Every crate is listed in the engine's Cargo.lock.", ""]
     out += go_max()
+    out += built_in()
     for folder, name in SHIPPED:
         d = os.path.join(checkouts, folder)
         out += [f"## {name} {versions.get(folder.lower(), '')}".rstrip(), ""]
