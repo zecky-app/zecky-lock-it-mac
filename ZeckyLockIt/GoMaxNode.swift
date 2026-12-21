@@ -241,6 +241,34 @@ final class GoMaxNode: ObservableObject {
         objectWillChange.send()
     }
 
+    /// "Stay on my node": when Go Max pauses (on battery), stops with a
+    /// problem or falls behind, the wallet waits for the node instead of
+    /// reading from the public server (audit NEW-02). Off by default.
+    var staysOnNode: Bool {
+        get { SecureSetting.bool("goMax.staysOnNode", default: false) }
+        set { SecureSetting.setBool("goMax.staysOnNode", newValue); objectWillChange.send() }
+    }
+
+    /// The server Lock it fell back to while the node could not be used,
+    /// shown on the home screen until it is back on the node.
+    @Published private(set) var fellBackTo: String?
+
+    /// The node cannot be used for now: wait for it, or read from the
+    /// server from before Go Max, as the owner chose.
+    private func leaveNode() async {
+        if staysOnNode {
+            switchedToNode = false
+            steadyLooks = 0
+            OwnHelpers.zainoServing = false
+            if onNode { engine?.holdForOwnNode() }
+            return
+        }
+        let wasOnNode = onNode
+        let server = fallbackServer
+        await restoreServer()
+        if wasOnNode && !onNode { fellBackTo = server }
+    }
+
     /// Reading from the public server until the node update, as allowed:
     /// just before the stop, or after it.
     var onPublicUntilUpdate: Bool {
@@ -460,7 +488,7 @@ final class GoMaxNode: ObservableObject {
     private func pause() async {
         batteryLooks = 0
         stopPolling()
-        await restoreServer()
+        await leaveNode()
         await stopPrograms()
         problem = nil
         phase = .paused
@@ -486,6 +514,7 @@ final class GoMaxNode: ObservableObject {
         quietMinutes = nil
         needsChoice = false
         expiredChoice = nil
+        fellBackTo = nil
         stopPolling()
         // First back to the server, then the programs: stopping the node can
         // take a minute, and a quit in that minute must not leave Lock it
@@ -835,7 +864,7 @@ final class GoMaxNode: ObservableObject {
         if support == .ended { Task { await expire() }; return }
         problem = (error as? LocalizedError)?.errorDescription ?? "Something went wrong."
         phase = .problem
-        Task { await restoreServer() }
+        Task { await leaveNode() }
     }
 
     // MARK: Watching
@@ -950,7 +979,7 @@ final class GoMaxNode: ObservableObject {
             problem = nodeRunning ? "The node stopped answering." : "The node stopped. Its log is in the node's folder."
             stopPolling()
             await stopPrograms()
-            await restoreServer()
+            await leaveNode()
             return
         }
         holdAwake(next != .ready)
@@ -975,7 +1004,7 @@ final class GoMaxNode: ObservableObject {
         OwnHelpers.zainoServing = own
         if lost, onNode { engine?.holdForOwnNode() }
         // Lock it started on Go Max: the sync waited for this Zaino.
-        if own, onNode { await engine?.resumeOnOwnNode() }
+        if own, onNode, next != .catchingUp { await engine?.resumeOnOwnNode() }
 
         // Two days before this node version's stop: ask once (the home
         // screen opens the Go Max page). About an hour before it, as
@@ -992,9 +1021,11 @@ final class GoMaxNode: ObservableObject {
         // chain and say "Up to date". Back to the server until the node is
         // steady at the tip; the steady looks below then switch over again.
         if GoMaxSupport.leavesNodeWhileCatchingUp(phase: next, onNode: onNode) {
-            await restoreServer()
+            await leaveNode()
             return
         }
+        // Waiting on the node by choice while it catches up: still waiting.
+        if staysOnNode, onNode, next == .catchingUp { return }
 
         // The node keeps only recent blocks. A wallet with older blocks
         // still to check reads those from its server: back there if Lock it
@@ -1179,6 +1210,7 @@ final class GoMaxNode: ObservableObject {
     /// before is kept, to go back to.
     private func switchToNode() async {
         switchedToNode = true
+        fellBackTo = nil
         // Already chosen (Lock it started on it): the engine waited on a
         // closed address until Lock it's own Zaino held the port, and now
         // connects (audit WP4-02).

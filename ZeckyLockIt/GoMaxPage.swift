@@ -142,6 +142,18 @@ struct GoMaxPage: View {
                         .toggleStyle(.switch).controlSize(.small).tint(Theme.gold)
                         .padding(.top, 4)
                     }
+                    Toggle(isOn: Binding(get: { node.staysOnNode }, set: { node.staysOnNode = $0 })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Stay on my node").font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.text)
+                            Text(node.staysOnNode
+                                 ? "When the node pauses, stops or falls behind, the wallet waits for it. No server sees your sync; nothing new shows until the node is back."
+                                 : "When the node pauses, stops or falls behind, the wallet reads from \(node.fallbackServer) meanwhile, and the home screen says so.")
+                                .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.switch).controlSize(.small).tint(Theme.gold)
+                    .padding(.top, 4)
                 } else {
                     Text("This build of Lock it has no node inside.")
                         .font(Theme.text(13)).foregroundStyle(Theme.muted)
