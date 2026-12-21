@@ -1,4 +1,5 @@
 import AVFoundation
+import AppKit
 import CryptoKit
 import LocalAuthentication
 import XCTest
@@ -95,6 +96,14 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertEqual(LockRules.showPhrase, .owner)
         XCTAssertEqual(LockRules.erase, .owner)
         XCTAssertEqual(LockRules.changeServer, .owner)
+    }
+
+    /// Audit WP7-01: hiding from capture was one on/off switch; closing one
+    /// hidden view showed another that was still open. Now it is counted.
+    func testScreenCaptureStaysHiddenWhileAnyHiddenViewIsOpen() {
+        XCTAssertEqual(HiddenFromCapture.sharing(openViews: 2), .none)
+        XCTAssertEqual(HiddenFromCapture.sharing(openViews: 1), .none)
+        XCTAssertEqual(HiddenFromCapture.sharing(openViews: 0), .readOnly)
     }
 
     /// Audit WP1-02: a new wallet's birthday was whatever height the server

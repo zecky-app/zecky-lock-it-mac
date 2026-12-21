@@ -180,14 +180,23 @@ struct SecondaryButton: View {
 
 /// Keeps the app's windows out of screenshots, screen recordings and screen
 /// sharing while this view is on screen. Used wherever the 24 words show.
+/// Counted: with two hidden views open, closing one no longer shows the
+/// other to a screenshot; capture comes back only when the last one closes
+/// (audit WP7-01).
 struct HiddenFromCapture: ViewModifier {
+    @MainActor private static var open = 0
+
     func body(content: Content) -> some View {
         content
-            .onAppear { Self.set(.none) }
-            .onDisappear { Self.set(.readOnly) }
+            .onAppear { Self.open += 1; Self.apply() }
+            .onDisappear { Self.open = max(0, Self.open - 1); Self.apply() }
     }
 
-    private static func set(_ type: NSWindow.SharingType) {
+    /// How the windows are shared with `openViews` hidden views on screen.
+    static func sharing(openViews: Int) -> NSWindow.SharingType { openViews > 0 ? .none : .readOnly }
+
+    @MainActor private static func apply() {
+        let type = sharing(openViews: open)
         for window in NSApp.windows { window.sharingType = type }
     }
 }
