@@ -24,13 +24,32 @@ enum Contacts {
     private static let service = "app.zecky.lockit.mac.contacts"
     static let maxName = 32
 
+    /// Unreadable saved addresses count as none saved with the rule on, so
+    /// nothing can be sent until the glass is broken (audit WP2-05).
+    static let failClosedOnlySaved = true
+
+    /// The saved addresses are saved but cannot be read.
+    static var unreadable: Bool { KeyStore.setting(Book.self, service: service).isUnreadable }
+
     private static var book: Book {
         get {
-            guard let data = (try? KeyStore.read(service: service)) ?? nil,
-                  let book = try? JSONDecoder().decode(Book.self, from: data) else { return Book() }
-            return book
+            switch KeyStore.setting(Book.self, service: service) {
+            case .unset: return Book()
+            case .unreadable: return Book(contacts: [], onlySaved: failClosedOnlySaved)
+            case .value(let b): return b
+            }
         }
-        set { try? KeyStore.save(try JSONEncoder().encode(newValue), service: service) }
+        // An unreadable list is never written over: one new address would
+        // replace every saved one.
+        set { guard !unreadable else { return }; try? KeyStore.save(try JSONEncoder().encode(newValue), service: service) }
+    }
+
+    /// Breaking the glass: an unreadable list is kept aside and starts over
+    /// empty, with the rule on.
+    static func startOverIfUnreadable() {
+        guard unreadable, KeyStore.setAside(service: service) else { return }
+        try? KeyStore.save(try JSONEncoder().encode(Book(contacts: [], onlySaved: failClosedOnlySaved)), service: service)
+        LockLog.add(.addressBook, "The saved addresses could not be read · kept aside, started over with only saved addresses on")
     }
 
     static var all: [Contact] {
@@ -49,9 +68,10 @@ enum Contacts {
     }
 
     enum Problem: Error, CustomStringConvertible {
-        case noName, badAddress, known(String)
+        case noName, badAddress, known(String), unreadable
         var description: String {
             switch self {
+            case .unreadable: return "Lock it could not read your saved addresses, so nothing was changed. Break the glass on the home screen to start them over."
             case .noName: return "Give the address a name."
             case .badAddress: return "That is not a valid Zcash address."
             case .known(let name): return "This address is already saved as \(name)."
@@ -69,6 +89,7 @@ enum Contacts {
     }
 
     static func add(name: String, address: String) throws {
+        guard !unreadable else { throw Problem.unreadable }
         let (n, a) = try check(name: name, address: address)
         var b = book
         b.contacts.append(Contact(name: n, address: a))
@@ -78,7 +99,7 @@ enum Contacts {
 
     static func rename(_ id: UUID, to name: String) {
         let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxName))
-        guard !n.isEmpty else { return }
+        guard !n.isEmpty, !unreadable else { return }
         var b = book
         guard let i = b.contacts.firstIndex(where: { $0.id == id }) else { return }
         let old = b.contacts[i].name
@@ -88,6 +109,7 @@ enum Contacts {
     }
 
     static func remove(_ id: UUID) {
+        guard !unreadable else { return }
         var b = book
         guard let i = b.contacts.firstIndex(where: { $0.id == id }) else { return }
         let name = b.contacts[i].name
@@ -97,13 +119,17 @@ enum Contacts {
     }
 
     static func setOnlySaved(_ on: Bool) {
+        guard !unreadable else { return }
         var b = book
         b.onlySaved = on
         book = b
         LockLog.add(.addressBook, on ? "Only send to saved addresses: on" : "Only send to saved addresses: off")
     }
 
-    static func erase() { try? KeyStore.delete(service: service) }
+    static func erase() {
+        try? KeyStore.delete(service: service)
+        try? KeyStore.delete(service: "\(service).unreadable")
+    }
 
     /// Long addresses in groups of four, so a swapped character stands out.
     static func grouped(_ address: String) -> String {
@@ -142,6 +168,11 @@ struct ContactsCard: View {
             Text("Saved addresses you trust. Pick a name when sending instead of pasting an address, so a swapped address stands out.")
                 .font(Theme.text(12)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+            if Contacts.unreadable {
+                Text(Contacts.Problem.unreadable.description)
+                    .font(Theme.text(12)).foregroundStyle(Theme.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if !contacts.isEmpty {
                 VStack(spacing: 0) {

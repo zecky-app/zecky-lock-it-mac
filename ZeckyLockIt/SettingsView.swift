@@ -207,7 +207,7 @@ struct SettingsView: View {
         let _ = model.timeLockChanged
         list {
             row(.keys, "Keys to the lock", "key.fill", keysSummary)
-            row(.timeLock, "Time lock", "clock", TimeLock.isOn ? TimeLock.label(TimeLock.hours) : "Off")
+            row(.timeLock, "Time lock", "clock", TimeLock.unreadable ? "Can't be read" : TimeLock.isOn ? TimeLock.label(TimeLock.hours) : "Off")
             row(.phrase, "Recovery phrase", "doc.text.magnifyingglass", WalletVault.kind == .secureEnclave ? "Sealed in the Secure Enclave" : "In the Keychain")
             row(.viewKey, "Viewing key", "eye", "View")
             row(.yubiKey, "YubiKey for the 25th word", "key.horizontal", KeyWordKeys.all.isEmpty ? "PIN" : "\(KeyWordKeys.all.count) on keys")
@@ -263,6 +263,7 @@ struct SettingsView: View {
     }
 
     private var keysSummary: String {
+        if Keys.unreadable { return "Can't be read · all on" }
         var parts: [String] = []
         if Keys.askOpeningZecky { parts.append("① Opening Zecky") }
         if Keys.askOpeningLock || WalletVault.hasCode { parts.append("② Opening the lock") }
@@ -272,6 +273,7 @@ struct SettingsView: View {
     }
 
     private var addressSummary: String {
+        if Contacts.unreadable { return "Can't be read · sending stopped" }
         let n = Contacts.all.count
         let saved = n == 0 ? "None saved" : "\(n) saved"
         return Contacts.onlySaved ? saved + " · only these" : saved
@@ -591,6 +593,11 @@ struct SettingsView: View {
                     Text("Opening the lock has to be asked for this long ahead. Why: for Zcash you mean to keep, a wait of days protects you against pressure and impulse. Turning it off or shorter waits as long as the current time lock. In an emergency you can break the glass. It does not stop someone who has your 24 words. It applies to every wallet on this Mac.")
                         .font(Theme.text(12)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                    if TimeLock.unreadable {
+                        Text("Lock it could not read your time lock, so it counts as on and cannot be changed here. Break the glass on the home screen to start it over.")
+                            .font(Theme.text(12)).foregroundStyle(Theme.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 6) {
                         ForEach(TimeLock.choices, id: \.self) { hours in
                             Chip(title: TimeLock.label(hours), on: timeLockHours == hours) {
@@ -1161,6 +1168,7 @@ struct SettingsView: View {
         case .off, .ready: return nil
         case .waiting: return "The time lock is still running: \(what) can be shown once the wait is over."
         case .notAsked: return "The time lock is on: ask to open the lock on the home screen first, and \(what) can be shown once the wait is over."
+        case .unreadable: return "Lock it could not read your \(LockSettings.unreadableText): \(what) can be shown after you break the glass on the home screen."
         }
     }
 
@@ -1471,6 +1479,7 @@ struct HowItWorks: View {
             "Key 4 is a security key, such as a YubiKey, touched before each payment you send. Lock it checks its signature itself; nothing goes over the internet. Pair a key on each device.",
             "With a backup key you can also ask a key before your 24 words are shown. Lost every key? \"Lost my keys\" removes them after 48 hours and 48 hours of Zcash blocks, only on a built-in server; any of your keys can cancel it before then.",
             "With a time lock, opening has to be asked for 24 hours, 3 or 7 days ahead. The wait counts in hours and in Zcash blocks, so setting this Mac's clock forward does not shorten it; shortening or switching off the time lock waits the same way. In an emergency, Break the glass opens straight away, always after Touch ID or your Mac password (and your code, if you set one), and stays on record. A time lock does not stop someone who has your 24 words.",
+            "If Lock it cannot read your time lock, keys or saved addresses, it never falls back to weaker settings: the lock stays closed. Quit and open Lock it again; if that does not help, Break the glass keeps the damaged settings aside on this Mac and starts them over strict.",
             "The lock and the time lock cover the Zcash on this Mac. A wallet paired with a signing device (Cupcake or Keystone) keeps its key on that device, never on this Mac. Every payment from it is checked and signed there, over QR codes only: no cable, no Bluetooth. The Mac's lock and time lock do not stand in front of it; the device is the lock.",
             "After three wrong Zecky codes, each try waits longer, up to an hour. Lock it keeps that count itself, so it slows guessing in Lock it; the Secure Enclave checks the code. With a Lock it password instead of Touch ID, that password's strength is what protects your words: choose a long one.",
             "Every change is listed in Activity › The lock.",

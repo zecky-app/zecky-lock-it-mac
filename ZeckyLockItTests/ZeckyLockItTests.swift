@@ -57,6 +57,26 @@ final class ZeckyLockItTests: XCTestCase {
 
     // MARK: Lock rules, every combination
 
+    /// WP2-05: a damaged lock setting is unreadable, never "unset", and the
+    /// fallbacks are the strict ends.
+    func testUnreadableLockSettingsFailClosed() throws {
+        XCTAssertFalse(KeyStore.decode([String].self, from: nil).isUnreadable)
+        XCTAssertTrue(KeyStore.decode([String].self, from: Data("{not json".utf8)).isUnreadable)
+        if case .value(let v) = KeyStore.decode([String].self, from: Data("[\"a\"]".utf8)) { XCTAssertEqual(v, ["a"]) } else { XCTFail("valid data not read") }
+
+        let service = "app.zecky.lockit.mac.test-wp205"
+        defer { try? KeyStore.delete(service: service); try? KeyStore.delete(service: "\(service).unreadable") }
+        try KeyStore.save(Data("{not json".utf8), service: service)
+        XCTAssertTrue(KeyStore.setting([String].self, service: service).isUnreadable)
+        XCTAssertTrue(KeyStore.setAside(service: service))
+        XCTAssertEqual(try KeyStore.read(service: "\(service).unreadable"), Data("{not json".utf8))
+
+        XCTAssertTrue(Keys.failClosed.askOpeningZecky)
+        XCTAssertTrue(Keys.failClosed.askOpeningLock)
+        XCTAssertEqual(Keys.failClosed.wait, Keys.waits.max())
+        XCTAssertTrue(Contacts.failClosedOnlySaved)
+    }
+
     func testTimeLockRules() {
         for from in TimeLock.choices {
             for to in TimeLock.choices {

@@ -66,10 +66,19 @@ enum TimeLock {
         var brokenNotice: Bool?
     }
 
+    /// The time lock is saved but cannot be read (audit WP2-05).
+    static var unreadable: Bool { KeyStore.setting(State.self, service: service).isUnreadable }
+
     private static var state: State {
         get {
-            guard let data = (try? KeyStore.read(service: service)) ?? nil,
-                  var s = try? JSONDecoder().decode(State.self, from: data) else { return State() }
+            var s: State
+            switch KeyStore.setting(State.self, service: service) {
+            case .unset: return State()
+            // Fails closed: counts as the longest time lock, and `phase`
+            // says it cannot be read. Nothing is written back.
+            case .unreadable: return State(hours: choices.max() ?? 168)
+            case .value(let saved): s = saved
+            }
             let before = s
             let now = Date(), tip = latestHeight
             // Started before the height was known (or before this build):
@@ -96,7 +105,17 @@ enum TimeLock {
             }
             return s
         }
-        set { try? KeyStore.save(try JSONEncoder().encode(newValue), service: service) }
+        // An unreadable time lock is never overwritten here; only breaking
+        // the glass starts it over (`startOverIfUnreadable`).
+        set { guard !unreadable else { return }; try? KeyStore.save(try JSONEncoder().encode(newValue), service: service) }
+    }
+
+    /// Breaking the glass: an unreadable time lock is kept aside and starts
+    /// over (then switched off, as the glass always does).
+    static func startOverIfUnreadable() {
+        guard unreadable, KeyStore.setAside(service: service) else { return }
+        try? KeyStore.save(try JSONEncoder().encode(State()), service: service)
+        LockLog.add(.timeLock, "The time lock could not be read · kept aside and started over")
     }
 
     static var hours: Int { state.hours }
@@ -104,9 +123,13 @@ enum TimeLock {
     static var pendingHours: Int? { state.pendingHours }
     static var pendingFrom: Date? { state.pendingFrom }
 
-    enum Phase: Equatable { case off, notAsked, waiting(until: Date), ready(until: Date) }
+    enum Phase: Equatable { case off, notAsked, waiting(until: Date), ready(until: Date), unreadable }
 
     static var phase: Phase {
+        // The time lock, the keys or the saved addresses cannot be read: the
+        // lock stays closed until Lock it reads them again or the glass is
+        // broken (audit WP2-05).
+        guard LockSettings.unreadable.isEmpty else { return .unreadable }
         let s = state
         guard s.hours > 0 else { return .off }
         guard let ready = s.readyAt, let asked = s.askedAt else { return .notAsked }
@@ -135,6 +158,7 @@ enum TimeLock {
 
     /// Longer: straight away. Shorter or off: after the current wait.
     static func choose(_ hours: Int) {
+        guard !unreadable else { return }
         var s = state
         if LockRules.timeLock(from: s.hours, to: hours) == .nothing {
             s.hours = hours; s.pendingHours = nil; s.pendingFrom = nil; s.pendingAskedAt = nil; s.pendingHeight = nil
@@ -161,7 +185,10 @@ enum TimeLock {
         LockLog.add(.timeLock, "Kept the \(label(s.hours).lowercased()) time lock")
     }
 
-    static func erase() { try? KeyStore.delete(service: service) }
+    static func erase() {
+        try? KeyStore.delete(service: service)
+        try? KeyStore.delete(service: "\(service).unreadable")
+    }
 
     // MARK: Break the glass
 
@@ -174,6 +201,7 @@ enum TimeLock {
     /// Breaking the glass also switches the time lock off: the owner sets
     /// a new one when they want it back.
     static func recordBroken() {
+        LockSettings.startOverIfUnreadable()
         var s = state
         let was = s.hours
         s.broken = Array(([Date()] + (s.broken ?? [])).prefix(10))
@@ -235,7 +263,7 @@ struct TimeLockPrompt: View {
                         .offset(x: 34, y: 34)
                 }
                 .frame(width: 104, height: 104)
-                Text("TIME LOCK · \(TimeLock.label(TimeLock.hours).uppercased())")
+                Text(phase == .unreadable ? "LOCK SETTINGS" : "TIME LOCK · \(TimeLock.label(TimeLock.hours).uppercased())")
                     .font(Theme.text(11, weight: .semibold)).tracking(1.8).foregroundStyle(Theme.gold)
                 if let wallet { WalletTagView(tag: wallet) }
                 if breaking { glass } else { asking }
@@ -257,7 +285,7 @@ struct TimeLockPrompt: View {
                 PrimaryButton(title: "Keep it locked", action: onKeep).keyboardShortcut(.cancelAction)
                 if case .notAsked = phase {
                     SecondaryButton(title: "Start the wait", action: onAsk)
-                } else {
+                } else if phase != .unreadable {
                     SecondaryButton(title: "Cancel the request", action: onCancelRequest)
                 }
             }
@@ -316,6 +344,7 @@ struct TimeLockPrompt: View {
 
     private var title: String {
         if case .waiting = phase { return "The lock is waiting" }
+        if phase == .unreadable { return "The lock stays closed" }
         return "Ask to open the lock"
     }
 
@@ -323,6 +352,8 @@ struct TimeLockPrompt: View {
         switch phase {
         case .waiting(let until):
             return "It can be opened from \(TimeLock.when(until)), for 24 hours. Nothing can leave before then, whoever asks."
+        case .unreadable:
+            return "Lock it could not read your \(LockSettings.unreadableText). It never falls back to weaker settings, so the lock stays closed. Quit Lock it and open it again. If it stays like this, break the glass: what could not be read is kept aside and starts over strict (time lock off, every key on, only saved addresses), and you set it again."
         default:
             let ready = Date().addingTimeInterval(TimeInterval(TimeLock.hours) * TimeLock.hour)
             return "Your time lock asks for \(TimeLock.label(TimeLock.hours)) first. Start the wait now, and the lock can be opened from \(TimeLock.when(ready)), for 24 hours. Nobody legitimate will ever rush you."
@@ -345,15 +376,27 @@ enum LockLog {
     private static let service = "app.zecky.lockit.mac.lock-log"
 
     static var entries: [Entry] {
-        guard let data = (try? KeyStore.read(service: service)) ?? nil,
-              let list = try? JSONDecoder().decode([Entry].self, from: data) else { return [] }
-        return list
+        if case .value(let list) = KeyStore.setting([Entry].self, service: service) { return list }
+        return []
     }
 
+    /// An unreadable log is never written over (audit WP2-05): it is kept
+    /// aside first, and a new log starts by saying so.
     static func add(_ kind: Kind, _ text: String) {
-        let list = Array(([Entry(date: Date(), kind: kind, text: text)] + entries).prefix(100))
+        var list: [Entry]
+        switch KeyStore.setting([Entry].self, service: service) {
+        case .unset: list = []
+        case .value(let saved): list = saved
+        case .unreadable:
+            guard KeyStore.setAside(service: service) else { return }
+            list = [Entry(date: Date(), kind: .keys, text: "The earlier lock record could not be read · kept aside on this Mac")]
+        }
+        list = Array(([Entry(date: Date(), kind: kind, text: text)] + list).prefix(100))
         try? KeyStore.save(try JSONEncoder().encode(list), service: service)
     }
 
-    static func erase() { try? KeyStore.delete(service: service) }
+    static func erase() {
+        try? KeyStore.delete(service: service)
+        try? KeyStore.delete(service: "\(service).unreadable")
+    }
 }

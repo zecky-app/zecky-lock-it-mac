@@ -85,6 +85,36 @@ enum KeyStore {
         return data
     }
 
+    /// A lock setting as read from the Keychain (audit WP2-05).
+    enum Setting<T> {
+        case unset, value(T), unreadable
+        var isUnreadable: Bool { if case .unreadable = self { return true }; return false }
+    }
+
+    /// Reads and decodes a lock setting. Nothing saved is `.unset`; a
+    /// Keychain error or data that does not decode is `.unreadable`, never
+    /// "unset", so a damaged item cannot switch a setting back to a weaker
+    /// default (audit WP2-05, as `SecurityKeys.load` already does).
+    static func setting<T: Decodable>(_ type: T.Type, service: String) -> Setting<T> {
+        let data: Data?
+        do { data = try read(service: service) } catch { return .unreadable }
+        return decode(type, from: data)
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data?) -> Setting<T> {
+        guard let data else { return .unset }
+        guard let value = try? JSONDecoder().decode(type, from: data) else { return .unreadable }
+        return .value(value)
+    }
+
+    /// Keeps an unreadable item's bytes under "<service>.unreadable" before
+    /// it is started over, so nothing is lost. False when the bytes cannot
+    /// be read either: then the item is left as it is.
+    static func setAside(service: String) -> Bool {
+        guard let data = (try? read(service: service)) ?? nil else { return false }
+        return (try? save(data, service: "\(service).unreadable")) != nil
+    }
+
     /// Removes the item. Nothing stored is not an error.
     static func delete(service: String) throws {
         let status = SecItemDelete(query(service) as CFDictionary)

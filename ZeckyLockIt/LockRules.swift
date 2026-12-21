@@ -131,44 +131,88 @@ enum Keys {
     static let waits = [10, 5, 3, 0]
     private static let service = "app.zecky.lockit.mac.keys"
 
-    private struct Choice: Codable {
+    struct Choice: Codable {
         var askOpeningZecky = true
         var askOpeningLock = false
         var wait = 10
     }
 
+    /// Unreadable keys count as all on, with the longest pause (audit WP2-05).
+    static let failClosed = Choice(askOpeningZecky: true, askOpeningLock: true, wait: waits.max() ?? 10)
+
+    /// The keys are saved but cannot be read.
+    static var unreadable: Bool { KeyStore.setting(Choice.self, service: service).isUnreadable }
+
     private static var choice: Choice {
         get {
-            guard let data = (try? KeyStore.read(service: service)) ?? nil,
-                  let c = try? JSONDecoder().decode(Choice.self, from: data) else { return Choice() }
-            return c
+            switch KeyStore.setting(Choice.self, service: service) {
+            case .unset: return Choice()
+            case .unreadable: return failClosed
+            case .value(let c): return c
+            }
         }
         set { try? KeyStore.save(try JSONEncoder().encode(newValue), service: service) }
+    }
+
+    /// Breaking the glass: unreadable keys are kept aside and start over all on.
+    static func startOverIfUnreadable() {
+        guard unreadable, KeyStore.setAside(service: service) else { return }
+        choice = failClosed
+        LockLog.add(.keys, "The keys could not be read · kept aside and started over, all on")
     }
 
     /// Key 1: Touch ID / password (and the Zecky code) when Lock it starts
     /// and after it locked itself.
     static var askOpeningZecky: Bool {
         get { choice.askOpeningZecky }
-        set { var c = choice; c.askOpeningZecky = newValue; choice = c
+        set { guard !unreadable else { return }; var c = choice; c.askOpeningZecky = newValue; choice = c
               LockLog.add(.keys, newValue ? "Ask when opening Zecky: on" : "Ask when opening Zecky: off") }
     }
 
     /// Key 3: ask again when opening the lock, even right after opening Zecky.
     static var askOpeningLock: Bool {
         get { choice.askOpeningLock }
-        set { var c = choice; c.askOpeningLock = newValue; choice = c
+        set { guard !unreadable else { return }; var c = choice; c.askOpeningLock = newValue; choice = c
               LockLog.add(.keys, newValue ? "Ask again when opening the lock: on" : "Ask again when opening the lock: off") }
     }
 
     /// Key 2: seconds of "Really open the lock?"; 0 is Don't ask.
     static var wait: Int {
         get { choice.wait }
-        set { var c = choice; c.wait = newValue; choice = c
+        set { guard !unreadable else { return }; var c = choice; c.wait = newValue; choice = c
               LockLog.add(.keys, newValue == 0 ? "Really open the lock?: don't ask" : "Really open the lock?: \(newValue) seconds") }
     }
 
     static func waitLabel(_ seconds: Int) -> String { seconds == 0 ? "Don't ask" : "\(seconds) s" }
 
-    static func erase() { try? KeyStore.delete(service: service) }
+    static func erase() {
+        try? KeyStore.delete(service: service)
+        try? KeyStore.delete(service: "\(service).unreadable")
+    }
+}
+
+/// The lock's own settings that are saved but cannot be read (audit
+/// WP2-05). While any is listed the lock stays closed; breaking the glass
+/// is the way out, and starts them over strict.
+enum LockSettings {
+    static var unreadable: [String] {
+        var names: [String] = []
+        if TimeLock.unreadable { names.append("time lock") }
+        if Keys.unreadable { names.append("keys") }
+        if Contacts.unreadable { names.append("saved addresses") }
+        return names
+    }
+
+    /// "time lock and keys"
+    static var unreadableText: String {
+        let n = unreadable
+        guard n.count > 1 else { return n.first ?? "lock settings" }
+        return "\(n.dropLast().joined(separator: ", ")) and \(n.last!)"
+    }
+
+    static func startOverIfUnreadable() {
+        TimeLock.startOverIfUnreadable()
+        Keys.startOverIfUnreadable()
+        Contacts.startOverIfUnreadable()
+    }
 }

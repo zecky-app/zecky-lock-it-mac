@@ -125,7 +125,7 @@ final class AppModel: ObservableObject {
         case .off, .ready:
             // Don't ask: straight to the code and Touch ID.
             if Keys.wait == 0 { countdownDone() } else { asking = true }
-        case .notAsked, .waiting: timeLockShown = true
+        case .notAsked, .waiting, .unreadable: timeLockShown = true
         }
     }
     func keepLocked() { asking = false; askingCode = false; timeLockShown = false; breakingGlass = false; adding = nil; erasingWallet = false }
