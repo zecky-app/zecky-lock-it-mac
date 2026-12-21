@@ -66,18 +66,18 @@ final class GoMaxNode: ObservableObject {
     private static let previousService = "app.zecky.lockit.mac.gomax.previous"
 
     var enabled: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.enabledKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.enabledKey); objectWillChange.send() }
+        get { SecureSetting.bool(Self.enabledKey, default: false) }
+        set { SecureSetting.setBool(Self.enabledKey, newValue); objectWillChange.send() }
     }
     /// "Only sync while plugged in": on by default on a Mac with a battery.
     /// On battery, the first check and catching up wait for the charger; a
     /// node that is up to date keeps running (it needs little power then).
     var onlyWhilePluggedIn: Bool {
         get {
-            UserDefaults.standard.object(forKey: Self.onlyPluggedInKey) as? Bool ?? PowerSource.read().hasBattery
+            SecureSetting.bool(Self.onlyPluggedInKey, default: PowerSource.read().hasBattery)
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.onlyPluggedInKey)
+            SecureSetting.setBool(Self.onlyPluggedInKey, newValue)
             objectWillChange.send()
             Task { await powerLook() }
         }

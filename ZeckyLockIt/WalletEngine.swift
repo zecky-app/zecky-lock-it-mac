@@ -208,11 +208,12 @@ actor TorHTTPGate {
 
 enum TorSending {
     private static let key = "send.overTor"
+    /// In the Keychain, not the settings file (audit WP5-01).
     static var isOn: Bool {
-        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
+        get { SecureSetting.bool(key, default: true) }
+        set { SecureSetting.setBool(key, newValue) }
     }
-    static func reset() { UserDefaults.standard.removeObject(forKey: key) }
+    static func reset() { SecureSetting.remove(key) }
 
     /// Tor needs time to connect, the first time most of all.
     static func timing(overTor: Bool) -> SubmissionTiming {
@@ -638,7 +639,7 @@ final class WalletEngine: ObservableObject {
             let all = try await synchronizer.listAccounts()
             // The wallet that holds the lock: the first one, or the one the
             // lock passed to when that was erased.
-            let lead = UserDefaults.standard.string(forKey: Self.leadKey)
+            let lead = SecureSetting.string(Self.leadKey)
             guard let first = (all.first(where: { lead != nil && KeyRingVault.hex($0.id) == lead })
                                ?? all.first(where: { $0.keySource == nil })
                                ?? all.first(where: { !SealItFlow.isSealIt($0) && !WatchOnly.isWatch($0) && $0.keySource != Self.macKeySource }))?.id else {
@@ -703,7 +704,7 @@ final class WalletEngine: ObservableObject {
     func handLead(to successor: AccountUUID) async throws {
         guard let synchronizer, let old = account, successor != old else { throw EngineError.notReady }
         account = successor
-        UserDefaults.standard.set(KeyRingVault.hex(successor), forKey: Self.leadKey)
+        SecureSetting.setString(Self.leadKey, KeyRingVault.hex(successor))
         focus = nil
         try await synchronizer.deleteAccount(old)
         await refreshSealedWallets()
@@ -1539,7 +1540,7 @@ final class WalletEngine: ObservableObject {
         for try await _ in synchronizer.wipe().values {}
         account = nil
         leadWallet = nil
-        UserDefaults.standard.removeObject(forKey: Self.leadKey)
+        SecureSetting.remove(Self.leadKey)
         signerSpendable = 0
         signerTotal = 0
         signerBalances = [:]

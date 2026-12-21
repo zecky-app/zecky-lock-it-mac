@@ -539,8 +539,8 @@ final class AttestedStatementMaker: ObservableObject {
     static let shared = AttestedStatementMaker()
     static let switchKey = "developer.attestedStatements"
     static var enabled: Bool {
-        get { UserDefaults.standard.bool(forKey: switchKey) }
-        set { UserDefaults.standard.set(newValue, forKey: switchKey) }
+        get { SecureSetting.bool(switchKey, default: false) }
+        set { SecureSetting.setBool(switchKey, newValue) }
     }
     /// One key per App Attest environment: a key made by a development build
     /// (Xcode) cannot sign in a production build (TestFlight, App Store) and
@@ -1012,8 +1012,8 @@ final class AttestOnion: ObservableObject {
 
     /// "Also over Tor", remembered across starts.
     static var wanted: Bool {
-        get { UserDefaults.standard.bool(forKey: "developer.attestOverTor") }
-        set { UserDefaults.standard.set(newValue, forKey: "developer.attestOverTor") }
+        get { SecureSetting.bool("developer.attestOverTor", default: false) }
+        set { SecureSetting.setBool("developer.attestOverTor", newValue) }
     }
 
     private var root: URL? { GoMaxNode.folder?.appendingPathComponent("arti", isDirectory: true) }
@@ -1659,8 +1659,8 @@ final class GenuineNodes: ObservableObject {
     private var loop: Task<Void, Never>?
 
     static var sharing: Bool {
-        get { UserDefaults.standard.bool(forKey: "attest.shareAddress") }
-        set { UserDefaults.standard.set(newValue, forKey: "attest.shareAddress") }
+        get { SecureSetting.bool("attest.shareAddress", default: false) }
+        set { SecureSetting.setBool("attest.shareAddress", newValue) }
     }
 
     private static var file: URL? { GoMaxNode.folder?.appendingPathComponent("genuine-nodes.json") }

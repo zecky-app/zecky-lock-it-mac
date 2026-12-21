@@ -130,6 +130,26 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertNil(old.waitEnds(now: start.addingTimeInterval(61), tip: 0))
     }
 
+    /// WP5-01: a switch found in the settings file moves to the Keychain
+    /// once and leaves the settings file; a change goes to the Keychain only.
+    func testSecureSettingMovesFromSettingsFile() throws {
+        let key = "test.wp501"
+        defer { SecureSetting.remove(key); UserDefaults.standard.removeObject(forKey: key); SecureSetting.forgetCache() }
+        SecureSetting.remove(key)
+        SecureSetting.forgetCache()
+        UserDefaults.standard.set(false, forKey: key)
+        XCTAssertFalse(SecureSetting.bool(key, default: true))
+        XCTAssertNil(UserDefaults.standard.object(forKey: key))
+        XCTAssertEqual(try KeyStore.read(service: SecureSetting.service(key)), Data("0".utf8))
+        // A value written to the settings file later is ignored.
+        UserDefaults.standard.set(true, forKey: key)
+        SecureSetting.forgetCache()
+        XCTAssertFalse(SecureSetting.bool(key, default: true))
+        SecureSetting.setBool(key, true)
+        XCTAssertTrue(SecureSetting.bool(key, default: false))
+        XCTAssertNil(UserDefaults.standard.object(forKey: key))
+    }
+
     func testTimeLockRules() {
         for from in TimeLock.choices {
             for to in TimeLock.choices {

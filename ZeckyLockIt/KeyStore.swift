@@ -158,6 +158,63 @@ enum OwnerCheck {
 }
 
 /// Self-test with a random dummy value. Never touches the recovery phrase.
+/// Switches that change what Lock it sends or whom it trusts, kept in the
+/// Keychain (this device only) instead of the settings file, which another
+/// program of this user could write (audit WP5-01). A value found in the
+/// settings file is moved over once and removed there. Kept as text:
+/// "1"/"0" for a switch.
+enum SecureSetting {
+    private static let lock = NSLock()
+    private static var cache: [String: Data?] = [:]
+
+    static func service(_ key: String) -> String { "app.zecky.lockit.mac.setting.\(key)" }
+
+    private static func raw(_ key: String) -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        if let hit = cache[key] { return hit }
+        let stored: Data?
+        do { stored = try KeyStore.read(service: service(key)) } catch { return nil }   // not cached: read again later
+        var value = stored
+        // Once: moved over from the settings file. Only when the Keychain
+        // answered "nothing saved", never after a read error.
+        if value == nil, let old = UserDefaults.standard.object(forKey: key) {
+            let text: String? = (old as? String) ?? (old as? Bool).map { $0 ? "1" : "0" }
+            if let text, (try? KeyStore.save(Data(text.utf8), service: service(key))) != nil {
+                value = Data(text.utf8)
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        cache.updateValue(value, forKey: key)
+        return value
+    }
+
+    static func bool(_ key: String, default value: Bool) -> Bool {
+        guard let data = raw(key) else { return value }
+        return String(decoding: data, as: UTF8.self) == "1"
+    }
+
+    static func setBool(_ key: String, _ value: Bool) { setString(key, value ? "1" : "0") }
+
+    static func string(_ key: String) -> String? { raw(key).map { String(decoding: $0, as: UTF8.self) } }
+
+    static func setString(_ key: String, _ value: String?) {
+        lock.lock(); defer { lock.unlock() }
+        if let value {
+            try? KeyStore.save(Data(value.utf8), service: service(key))
+            cache.updateValue(Data(value.utf8), forKey: key)
+        } else {
+            try? KeyStore.delete(service: service(key))
+            cache.updateValue(nil, forKey: key)
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    static func remove(_ key: String) { setString(key, nil) }
+
+    /// For the tests: forget what was read, so the Keychain is read again.
+    static func forgetCache() { lock.lock(); cache = [:]; lock.unlock() }
+}
+
 enum KeyStoreSelfTest {
     static func run() -> String {
         let service = "app.zecky.lockit.mac.selftest"
