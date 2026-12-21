@@ -59,9 +59,10 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   - NU8 phase 1 (height quorum) stays off: the engine knows NU8 now.
   - Post-quantum transparent addresses (Bonsai, ZIP 333): not built in;
     a later feature.
-- **Zakura's next stop: block 3,728,739, about 29 Dec.** 1.10.1 (15 Dec)
-  is a pre-release (GitHub, checked 17 Dec): not shipped. Next node update with
-  the release that moves the stop.
+- **Zakura's next stop: block 3,728,739, around 28 Dec.** Lock it runs
+  1.10.2 (since build 24). The newest, 1.10.3 (21 Dec), is a pre-release with
+  the same stop (GitHub, checked 21 Dec): not shipped. Next node update with
+  the stable release that moves the stop.
 - **Reproducible helpers** (issue #10): zakurad, zainod and arti. Found and
   fixed 11 Dec: Apple's linker put the build folder's path length into the
   program's ID (LC_UUID), so a rebuild in another folder differed by 48
