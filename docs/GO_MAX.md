@@ -87,7 +87,7 @@ Everything the node stores is in Lock it's container:
 
 | Port | Program | |
 | --- | --- | --- |
-| 8232 | Zakura JSON-RPC | Lock it and Zaino read the node here |
+| 8232 | Zakura JSON-RPC | Lock it and Zaino read the node here, with the cookie Zakura writes at each start (`zakura/.cookie`, owner-only) |
 | 8233 | Zakura peer-to-peer | listens on 127.0.0.1 only; the node connects out to its peers |
 | 8137 | Zaino | Lock it's server while Go Max is up to date |
 | 8234 | Zakura metrics (Prometheus text) | the byte counters for the data overview; left out of the config for a run when something else holds the port, because Zakura refuses to start without it |

@@ -77,7 +77,9 @@ enum GoMaxConfig {
 
         [rpc]
         listen_addr = "\(host):\(rpcPort)"
-        enable_cookie_auth = false
+        # Every call needs the cookie Zakura writes at each start, readable by
+        # this Mac's user only (audit WP4-01). Lock it and Zaino read it.
+        enable_cookie_auth = true
         cookie_dir = \(dir)
 
         [state]
@@ -90,8 +92,27 @@ enum GoMaxConfig {
         """
     }
 
+    /// The file Zakura writes its RPC cookie to, in its data folder
+    /// (Zakura's default name). It holds "__cookie__:" and the secret.
+    static let cookieName = ".cookie"
+
+    /// The cookie of Lock it's own node, in its container.
+    static var cookieFile: URL? {
+        try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+            .appendingPathComponent("GoMax/zakura/\(cookieName)")
+    }
+
+    /// The Basic credentials for the node's JSON-RPC, from its cookie: the
+    /// user "__cookie__" and the secret. Nil without a cookie.
+    static func basicAuth(cookie: String) -> String? {
+        let token = cookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = token.hasPrefix("__cookie__:") ? String(token.dropFirst("__cookie__:".count)) : token
+        guard !secret.isEmpty else { return nil }
+        return "Basic \(Data("__cookie__:\(secret)".utf8).base64EncodedString())"
+    }
+
     /// Zaino's settings (0.12.0 layout): the node's JSON-RPC, no store of its own.
-    static func zaino(dataDir: String) -> String {
+    static func zaino(dataDir: String, cookiePath: String) -> String {
         """
         # Written by Zecky Lock it (Go Max). Edits are overwritten.
         # Zaino 0.12.0 (umbriel-sys/zaino): an unknown key is refused at start.
@@ -102,7 +123,9 @@ enum GoMaxConfig {
         # The node's JSON-RPC alone: Zaino does not read Zakura's database.
         kind = "zcash_rpc"
         rpc_address = "\(host):\(rpcPort)"
-        # The node has no password on this Mac: no credentials are sent.
+        # The node's cookie, written by Zakura at each start (Zaino is started
+        # after the node answers, so it reads the current one).
+        cookie_path = \(tomlString(cookiePath))
 
         [indexes]
         # No index of its own: every read goes to the node, which keeps only

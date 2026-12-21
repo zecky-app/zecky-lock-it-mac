@@ -567,7 +567,8 @@ final class GoMaxNode: ObservableObject {
             metricsOn = !(await LocalRPC.portOpen(GoMaxConfig.metricsPort))
             try GoMaxConfig.zakura(dataDir: p.zakuraData.path, retention: r, metrics: metricsOn)
                 .write(to: p.zakuraConfig, atomically: true, encoding: .utf8)
-            try GoMaxConfig.zaino(dataDir: p.zainoData.path).write(to: p.zainoConfig, atomically: true, encoding: .utf8)
+            try GoMaxConfig.zaino(dataDir: p.zainoData.path, cookiePath: p.zakuraData.appendingPathComponent(GoMaxConfig.cookieName).path)
+                .write(to: p.zainoConfig, atomically: true, encoding: .utf8)
             startedOnFreePorts = true
             await checkSeal(p.zakuraData)
             try startZakura(p)
@@ -1194,11 +1195,20 @@ final class GoMaxNode: ObservableObject {
 /// Zakura's JSON-RPC on this Mac, over a plain TCP connection to 127.0.0.1.
 /// Not the web: nothing here can reach another machine.
 enum LocalRPC {
+    /// The node's cookie as an Authorization line, read for every call:
+    /// Zakura writes a new one at each start (audit WP4-01). Never logged.
+    private static var authorization: String {
+        guard let url = GoMaxConfig.cookieFile,
+              let cookie = try? String(contentsOf: url, encoding: .utf8),
+              let auth = GoMaxConfig.basicAuth(cookie: cookie) else { return "" }
+        return "Authorization: \(auth)\r\n"
+    }
+
     /// The `result` of a call, or nil when the node does not answer.
     static func call(_ method: String, params: [Any] = [], port: Int) async -> Any? {
         let request: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
         guard let body = try? JSONSerialization.data(withJSONObject: request) else { return nil }
-        let head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        let head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\(authorization)Content-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         guard let response = await exchange(Data(head.utf8) + body, port: port, timeout: 5),
               let json = self.body(of: response),
               let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return nil }
@@ -1210,7 +1220,7 @@ enum LocalRPC {
     static func hasBlock(_ height: Int, port: Int) async -> Bool? {
         let request: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "getblock", "params": [String(height), 1]]
         guard let body = try? JSONSerialization.data(withJSONObject: request) else { return nil }
-        let head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        let head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\(authorization)Content-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         guard let response = await exchange(Data(head.utf8) + body, port: port, timeout: 5) else { return nil }
         return blockFound(in: response)
     }

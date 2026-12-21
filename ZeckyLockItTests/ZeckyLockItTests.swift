@@ -1103,7 +1103,11 @@ final class ZeckyLockItTests: XCTestCase {
         // Nothing listens beyond this Mac.
         XCTAssertFalse(zakura.contains("0.0.0.0"))
         XCTAssertFalse(zakura.contains("[::]"))
-        let zaino = GoMaxConfig.zaino(dataDir: "/tmp/zaino")
+        // The node's JSON-RPC needs its cookie; Zaino is given the file (WP4-01).
+        XCTAssertTrue(zakura.contains("enable_cookie_auth = true"))
+        XCTAssertFalse(zakura.contains("enable_cookie_auth = false"))
+        let zaino = GoMaxConfig.zaino(dataDir: "/tmp/zaino", cookiePath: "/tmp/Go Max/zakura/.cookie")
+        XCTAssertTrue(zaino.contains(#"cookie_path = "/tmp/Go Max/zakura/.cookie""#))
         XCTAssertTrue(zaino.contains(#"listen_address = "127.0.0.1:8137""#))
         XCTAssertTrue(zaino.contains(#"rpc_address = "127.0.0.1:8232""#))
         XCTAssertTrue(zaino.contains(#"kind = "zcash_rpc""#))
@@ -1113,6 +1117,17 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertFalse(zaino.contains("ephemeral_finalised_state"))
         XCTAssertFalse(zaino.contains("validator_settings"))
         XCTAssertFalse(zaino.contains("0.0.0.0"))
+    }
+
+    /// WP4-01: the cookie file's "__cookie__:" prefix is the user, the rest
+    /// the password, as Zakura checks it.
+    func testGoMaxCookieAuth() {
+        let expected = "Basic \(Data("__cookie__:c2VjcmV0".utf8).base64EncodedString())"
+        XCTAssertEqual(GoMaxConfig.basicAuth(cookie: "__cookie__:c2VjcmV0\n"), expected)
+        XCTAssertEqual(GoMaxConfig.basicAuth(cookie: "c2VjcmV0"), expected)
+        XCTAssertNil(GoMaxConfig.basicAuth(cookie: "__cookie__:"))
+        XCTAssertNil(GoMaxConfig.basicAuth(cookie: ""))
+        XCTAssertEqual(GoMaxConfig.cookieFile?.lastPathComponent, ".cookie")
     }
 
     func testGoMaxTomlStrings() {
