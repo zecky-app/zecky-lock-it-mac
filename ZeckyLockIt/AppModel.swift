@@ -160,6 +160,14 @@ final class AppModel: ObservableObject {
             opened = main
             // A handover of the lock that stopped half-way is finished or undone.
             KeyRingVault.finishInterruptedHandover(mainPhrase: main.phrase)
+            // ...and the engine moved to the wallet the lock passed to, if it
+            // stopped before that (audit WP1-03). Tried again next time if the
+            // engine is not ready yet.
+            if let hex = KeyRingVault.pendingLead(mainPhrase: main.phrase),
+               await engine.finishHandLead(toHex: hex) {
+                KeyRingVault.clearLeadPending()
+                selectedWallet = nil
+            }
             // An extra wallet on this Mac: its words open with the main ones.
             if adding == nil, let id = selectedWallet, KeyRingVault.contains(id) {
                 opened = try KeyRingVault.open(id: id, mainPhrase: main.phrase)
@@ -434,6 +442,10 @@ final class AppModel: ObservableObject {
             //    and checked for them, kept aside.
             let successor = try KeyRingVault.open(id: next.id, mainPhrase: lockWords)
             try KeyRingVault.stageHandover(dropping: [KeyRingVault.hex(next.id)], oldMain: lockWords, newMain: successor.phrase)
+            // The engine's move to the next wallet, marked before the seal
+            // changes, so an interrupted handover is finished on the next
+            // opening (audit WP1-03).
+            try KeyRingVault.markLeadPending(successor: KeyRingVault.hex(next.id), newMain: successor.phrase)
             // 2. Its words sealed as the lock (checked to open), or undo 1.
             do { try await WalletVault.handOver(to: successor, secret: secret) }
             catch { KeyRingVault.discardHandover(); throw error }
@@ -441,6 +453,7 @@ final class AppModel: ObservableObject {
             try KeyRingVault.commitHandover(newMain: successor.phrase)
             selectedWallet = nil
             try await engine.handLead(to: next.id)
+            KeyRingVault.clearLeadPending()
             WalletNames.forget(old)
             mainOpened = nil
             opened = nil

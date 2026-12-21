@@ -77,6 +77,21 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(Contacts.failClosedOnlySaved)
     }
 
+    /// WP1-03: the marker of an interrupted handover counts only with the
+    /// new lock words; with the old words it goes.
+    func testInterruptedHandoverMarker() throws {
+        let service = "app.zecky.lockit.mac.test-wp103"
+        defer { KeyRingVault.clearLeadPending(service: service) }
+        // Public BIP39 test vectors: the lock tag is made from a real seed.
+        let newWords = "legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title"
+        let oldWords = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote"
+        try KeyRingVault.markLeadPending(successor: "abc123", newMain: newWords, service: service)
+        XCTAssertEqual(KeyRingVault.pendingLead(mainPhrase: newWords, service: service), "abc123")
+        XCTAssertEqual(KeyRingVault.pendingLead(mainPhrase: newWords, service: service), "abc123")
+        XCTAssertNil(KeyRingVault.pendingLead(mainPhrase: oldWords, service: service))
+        XCTAssertNil(try KeyStore.read(service: service))
+    }
+
     func testTimeLockRules() {
         for from in TimeLock.choices {
             for to in TimeLock.choices {

@@ -101,6 +101,7 @@ enum KeyRingVault {
     static func erase() {
         try? KeyStore.delete(service: service)
         try? KeyStore.delete(service: stagingService)
+        try? KeyStore.delete(service: leadService)
     }
 
     // MARK: Handing the lock to another wallet
@@ -158,7 +159,44 @@ enum KeyRingVault {
     }
 
     /// Undo step 1 when the new seal could not be made.
-    static func discardHandover() { try? KeyStore.delete(service: stagingService) }
+    static func discardHandover() {
+        try? KeyStore.delete(service: stagingService)
+        clearLeadPending()
+    }
+
+    // The engine has to move to the wallet the lock passed to as well
+    // (`WalletEngine.handLead`). Until it has, a marker names that wallet,
+    // tagged with the new lock words. If Lock it stops after the new seal,
+    // the next opening (with the new words) finishes the move; with the old
+    // words, the seal never changed and the marker goes (audit WP1-03).
+
+    static let leadService = "app.zecky.lockit.mac.handover-lead"
+
+    private struct LeadPending: Codable {
+        var lockTag: Data
+        var successor: String
+    }
+
+    /// Before the new seal: the engine has to move to `successor` (its hex id).
+    static func markLeadPending(successor: String, newMain: String, service: String = leadService) throws {
+        let pending = LeadPending(lockTag: try lockTag(mainPhrase: newMain), successor: successor)
+        try KeyStore.save(try JSONEncoder().encode(pending), service: service)
+    }
+
+    /// On opening: the wallet (hex id) the engine still has to move to, when
+    /// the marker belongs to these lock words. A marker of other words (the
+    /// new seal was never made) or one that cannot be read is removed.
+    static func pendingLead(mainPhrase: String, service: String = leadService) -> String? {
+        guard let data = (try? KeyStore.read(service: service)) ?? nil else { return nil }
+        if let pending = try? JSONDecoder().decode(LeadPending.self, from: data),
+           pending.lockTag == (try? lockTag(mainPhrase: mainPhrase)) {
+            return pending.successor
+        }
+        try? KeyStore.delete(service: service)
+        return nil
+    }
+
+    static func clearLeadPending(service: String = leadService) { try? KeyStore.delete(service: service) }
 
     /// Called with the lock words each time the lock opens. A staged list
     /// left by an interrupted handover is used when it belongs to these words

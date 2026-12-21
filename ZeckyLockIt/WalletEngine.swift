@@ -686,6 +686,19 @@ final class WalletEngine: ObservableObject {
         await refreshActivity()
     }
 
+    /// A handover stopped after the new seal (audit WP1-03): the engine still
+    /// runs on the erased wallet. Moves it to the wallet (hex id) the lock
+    /// passed to. True once the engine is on it.
+    func finishHandLead(toHex hex: String) async -> Bool {
+        guard let synchronizer, let current = account else { return false }
+        if KeyRingVault.hex(current) == hex { return true }
+        guard let all = try? await synchronizer.listAccounts(),
+              let next = all.first(where: { KeyRingVault.hex($0.id) == hex }) else { return false }
+        do { try await handLead(to: next.id) } catch { return false }
+        LockLog.add(.code, "An interrupted handover of the lock was finished")
+        return true
+    }
+
     /// The wallet on the key ring the screens show: nil is the main wallet.
     @Published var focus: AccountUUID? {
         didSet { if focus != oldValue { Task { await refreshActivity() } } }

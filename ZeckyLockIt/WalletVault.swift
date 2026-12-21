@@ -387,10 +387,13 @@ enum WalletVault {
             throw Failure.sealing("the new seal did not open to the same words")
         }
         try KeyStore.save(staged, service: sealedService)
+        // From here the new words hold the lock, so nothing below may throw:
+        // a throw would undo the key ring for words no longer on this Mac
+        // (audit WP1-03). The birthday is a hint for restoring only.
         try? KeyStore.delete(service: stagingService)
         var updated = info
         updated.birthday = wallet.birthday
-        try KeyStore.save(try JSONEncoder().encode(updated), service: infoService)
+        if let data = try? JSONEncoder().encode(updated) { try? KeyStore.save(data, service: infoService) }
         resetTries()
         LockLog.add(.code, "The lock passed to another wallet")
     }
