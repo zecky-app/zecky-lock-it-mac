@@ -126,8 +126,9 @@ Next, by hand, after opening $DMG on this Mac once:
   1. The BLAKE3-bound release tag on this commit (signed):
        git bolt tag v$VERSION ${COMMIT:0:7} --digest-name -m "Zecky Lock it for Mac $VERSION ($BUILD)"
   2. Push it:   git push origin "\$(git tag --points-at ${COMMIT:0:7} | grep '^v$VERSION+b3-')"
-  3. The release, with the three files:
+  3. The release, with the four files (allowed_signers so the sums can be
+     checked without cloning):
        gh release create "\$(git tag --points-at ${COMMIT:0:7} | grep '^v$VERSION+b3-')" \\
-         "$DMG" "$WORK/SHA256SUMS" "$WORK/SHA256SUMS.sig" \\
+         "$DMG" "$WORK/SHA256SUMS" "$WORK/SHA256SUMS.sig" "$SRC/allowed_signers" \\
          --repo zecky-app/zecky-lock-it-mac --verify-tag --title "Zecky Lock it for Mac $VERSION"
 NEXT
