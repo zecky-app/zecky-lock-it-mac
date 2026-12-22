@@ -200,8 +200,6 @@ private struct SealContent: View {
                 step(1, "Write it", "Lock it writes the payment here, on this Mac.")
                 step(2, "Seal it", "Your Cupcake or Keystone holds the keys and signs the payment.")
                 step(3, "Send it", "Lock it scans the sealed payment back and sends it.")
-                Text("Signing with a phone is new in Lock it. Use small amounts only.")
-                    .font(Theme.text(12)).foregroundStyle(Theme.muted).padding(.top, 4)
             }
             .card()
             if let pairNote { Text(pairNote).font(Theme.text(12)).foregroundStyle(Theme.red) }

@@ -1536,9 +1536,6 @@ struct HowItWorks: View {
         Chapter(title: "What Zecky never does", icon: "hand.raised", summary: "No account, no tracking.", essentials: [
             "No account, no analytics, no tracking, no ads. Lock it never sends your words, balance or history anywhere.",
         ], more: []),
-        Chapter(title: "Where it stands", icon: "flag", summary: "Early software.", essentials: [
-            "Lock it for Mac is new and in testing. Start with small amounts, and keep your 24 words on paper.",
-        ], more: []),
     ]
 
     /// A chapter to open at once (from Go Max: "Go Max").

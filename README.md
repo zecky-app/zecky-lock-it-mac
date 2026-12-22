@@ -9,8 +9,7 @@ wallet, and Lock it then reads the chain from your own Mac instead of a
 server. It uses about 15 GB of disk to start, and the first check of the
 chain takes most of a day.
 
-> **Status: in testing, not audited.** Lock it has had no independent security
-> review yet. Start with a small amount.
+> **Not audited.** Lock it has had no independent security review yet.
 
 ## What it does
 

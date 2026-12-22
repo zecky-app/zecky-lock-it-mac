@@ -59,7 +59,7 @@ struct TermsView: View {
     private let points: [(icon: String, text: String)] = [
         ("doc.text", "Your 24 words are your wallet. Nobody can recover them, not even Zecky."),
         ("checkmark.seal", "Payments are final. Check before you send."),
-        ("testtube.2", "Zecky is in testing. Use amounts you can afford to lose."),
+        ("ladybug", "Like any software, Zecky may contain bugs that cause loss of funds."),
         ("lock", "Zecky never holds your keys or your money."),
     ]
 
