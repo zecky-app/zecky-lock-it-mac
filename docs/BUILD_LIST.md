@@ -144,6 +144,16 @@ drop ("Transport became inactive") stays open; the wallet recovers by itself.
      change, or is removed with step 2.
   The NU8 text "receiving keeps working" stays true only with step 1 or 2.
 
+- **B: an erased wallet's older-block check keeps running (found 23 Dec
+  2026, test account).** A wallet restored from a year started a check from
+  block 3,172,501; erasing it left that check in the engine's scan queue,
+  for no wallet. The queue is the Rust engine's, shared by all wallets, so
+  the fix is an engine function ("drop ranges below the oldest birthday
+  still on this Mac") through the FFI, never a write from Swift. With the
+  next engine release (the next Zakura). Meanwhile harmless since 775a227:
+  on a server the leftover check ends in minutes, and with "Stay on my
+  node" the home screen says "Older blocks need a server".
+
 - **Zero Indexer** (Shielded Labs, v0.2.0): findings 9 Dec 2026 (a shim
   plus a hub that batches every 60 blocks; Lock it receives on a Sapling
   receiver; the Ironwood move is single-shot). Open: an Ironwood move's
