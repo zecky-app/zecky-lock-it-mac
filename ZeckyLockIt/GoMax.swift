@@ -231,6 +231,15 @@ enum GoMaxSupport {
         phase == .catchingUp && onNode
     }
 
+    /// Erase everything, keeping the node's chain: only the checked blocks
+    /// (Zakura) and their index (Zaino) stay, public data that holds nothing
+    /// of the wallet. The onion keys (a new address), the list of other
+    /// nodes, the logs and the settings go.
+    static let keptWithChain: Set<String> = ["zakura", "zaino"]
+    static func removedOnErase(_ names: [String], keepChain: Bool) -> [String] {
+        keepChain ? names.filter { !keptWithChain.contains($0) } : names
+    }
+
     /// Older blocks the node no longer has: back to the server from before
     /// Go Max, unless the owner chose to stay on the node. Then no server
     /// sees the sync, and the home screen asks the owner to choose one.

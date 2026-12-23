@@ -420,7 +420,7 @@ final class AppModel: ObservableObject {
     /// Every kind asks again first: Touch ID or the Mac password, never the
     /// confirmation from unlocking, and the code (or Lock it password) is
     /// checked by the chip before anything is removed (audit WP1-01).
-    func eraseWallet(_ id: AccountUUID?, secret: String?) async throws {
+    func eraseWallet(_ id: AccountUUID?, secret: String?, keepNodeChain: Bool = false) async throws {
         _ = try await WalletVault.unseal(reason: "erase this wallet", code: secret, fresh: true)
         switch eraseKind(id) {
         case .sealed:
@@ -458,7 +458,7 @@ final class AppModel: ObservableObject {
             mainOpened = nil
             opened = nil
         case .everything:
-            try await erase()
+            try await erase(keepNodeChain: keepNodeChain)
             return
         }
         erasingWallet = false
@@ -468,11 +468,12 @@ final class AppModel: ObservableObject {
 
     /// Erase wallet: the engine's data, the phrase and every other Keychain
     /// item, and every setting. Back to the welcome screen.
-    func erase() async throws {
+    func erase(keepNodeChain: Bool = false) async throws {
         closeLock()
         WalletVault.endSession()
-        // Go Max off, its node data and settings gone.
-        await GoMaxNode.shared.eraseAll()
+        // Go Max off, its settings gone; its node data too, unless the owner
+        // chose to keep the checked chain (public blocks, no wallet data).
+        await GoMaxNode.shared.eraseAll(keepChain: keepNodeChain)
         try await engine.erase()
         WalletFiles.removeChainTip()
         try WalletVault.eraseAll()

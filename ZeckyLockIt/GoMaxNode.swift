@@ -551,9 +551,33 @@ final class GoMaxNode: ObservableObject {
         phase = .off
     }
 
-    /// For Erase everything: Go Max off and gone, with its settings.
-    func eraseAll() async {
-        await remove()
+    /// For Erase everything: Go Max off and gone, with its settings. With
+    /// `keepChain`, the checked blocks stay, so switching Go Max on again
+    /// picks up where the node was instead of checking history for hours.
+    func eraseAll(keepChain: Bool = false) async {
+        if keepChain, let root = paths?.root {
+            await switchOff()
+            await Task.detached {
+                let fm = FileManager.default
+                let names = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
+                for name in GoMaxSupport.removedOnErase(names, keepChain: true) {
+                    try? fm.removeItem(at: root.appendingPathComponent(name))
+                }
+            }.value
+            widened = false
+            Self.previousServer = nil
+            wasEverReady = false
+            downloaded = GoMaxData.Total()
+            uploaded = GoMaxData.Total()
+            kept = nil
+            UserDefaults.standard.removeObject(forKey: Self.downloadedKey)
+            UserDefaults.standard.removeObject(forKey: Self.uploadedKey)
+            info = nil
+            NU8Check.setNodeHeight(nil)
+            phase = hasData ? .stopped : .off
+        } else {
+            await remove()
+        }
         UserDefaults.standard.removeObject(forKey: Self.enabledKey)
         UserDefaults.standard.removeObject(forKey: Self.widenedKey)
         UserDefaults.standard.removeObject(forKey: Self.lastHeightKey)

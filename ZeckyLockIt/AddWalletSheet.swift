@@ -301,6 +301,8 @@ struct EraseWalletSheet: View {
 
     @State private var typed = ""
     @State private var secret = ""
+    /// Erase everything: the Go Max node's checked chain goes too, unless unticked.
+    @State private var removeNode = true
     @State private var address: String?
     @State private var working = false
     @State private var problem: String?
@@ -355,6 +357,17 @@ struct EraseWalletSheet: View {
                             .font(Theme.text(11)).foregroundStyle(Theme.muted)
                     }
                 }
+                if isEverything && GoMaxNode.shared.hasData {
+                    Toggle(isOn: $removeNode) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Also remove my Go Max node").font(Theme.text(13, weight: .medium))
+                            Text("Its blocks are public chain data, nothing of your wallet. Kept, Go Max picks up where it was when you switch it on again; removed, its first check takes hours again. Its onion address, logs and settings go either way.")
+                                .font(Theme.text(11)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
                 Text("Type \(name) to confirm").font(Theme.text(12, weight: .medium))
                 TextField(name, text: $typed).textFieldStyle(.roundedBorder).autocorrectionDisabled()
 
@@ -397,6 +410,7 @@ struct EraseWalletSheet: View {
             return "Its 24 words are deleted from this Mac, and the lock passes to \(WalletNames.display(next, lead: false)). Your code, keys, time lock and settings stay. The other wallets stay as they are." + money
         case .everything:
             return "This is the last wallet with words on this Mac, so everything is erased: its words, every paired signing device, the address book and the settings. Lock it starts fresh." + money
+                + (GoMaxNode.shared.hasData ? " Your Go Max node too, unless you untick it below." : "")
         }
     }
 
@@ -405,7 +419,8 @@ struct EraseWalletSheet: View {
         problem = nil
         defer { working = false }
         do {
-            try await model.eraseWallet(id, secret: needsSecret ? secret : nil)
+            try await model.eraseWallet(id, secret: needsSecret ? secret : nil,
+                                        keepNodeChain: isEverything && GoMaxNode.shared.hasData && !removeNode)
         } catch WalletVault.Failure.cancelled {
             problem = "Not confirmed, so nothing was erased."
         } catch {

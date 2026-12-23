@@ -244,6 +244,16 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .ready, onNode: true))
     }
 
+    func testEraseEverythingKeepsOnlyTheCheckedChainWhenAsked() {
+        let folder = ["zakura", "zaino", "arti", "logs", "genuine-nodes.json", "zakura.toml", "zainod.toml", "zakura.pid", "zaino.pid"]
+        XCTAssertEqual(Set(GoMaxSupport.removedOnErase(folder, keepChain: false)), Set(folder))
+        let removed = Set(GoMaxSupport.removedOnErase(folder, keepChain: true))
+        XCTAssertFalse(removed.contains("zakura"))
+        XCTAssertFalse(removed.contains("zaino"))
+        // The onion keys (Arti), the known nodes and the logs never survive an erase.
+        XCTAssertTrue(removed.isSuperset(of: ["arti", "logs", "genuine-nodes.json"]))
+    }
+
     func testOlderBlocksTheNodeLacksNeverLeaveTheNodeWhenTheOwnerStaysOnIt() {
         // Back to the server from before Go Max, as before.
         XCTAssertTrue(GoMaxSupport.leavesNodeForOlderBlocks(missing: 3_172_501, onNode: true, hadServer: true, staysOnNode: false))

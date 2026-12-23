@@ -89,8 +89,12 @@ struct SettingsView: View {
         .alert("Erase everything on this Mac?", isPresented: $confirmErase) {
             Button("Cancel", role: .cancel) {}
             Button("Erase everything", role: .destructive) { Task { await erase() } }
+            if GoMaxNode.shared.hasData {
+                Button("Erase, but keep my Go Max node", role: .destructive) { Task { await erase(keepNodeChain: true) } }
+            }
         } message: {
-            Text("Every wallet's 24 words, every paired signing device, the history, address book and settings are removed from this Mac. Without the 24 words on paper, the Zcash in those wallets cannot be recovered.")
+            Text("Every wallet's 24 words, every paired signing device, the history, address book and settings are removed from this Mac. Without the 24 words on paper, the Zcash in those wallets cannot be recovered."
+                 + (GoMaxNode.shared.hasData ? " Your Go Max node goes too, unless you keep it: its blocks are public chain data, and kept, its first check does not start over." : ""))
         }
     }
 
@@ -1302,11 +1306,11 @@ struct SettingsView: View {
         if await OwnerCheck.confirm(reason: "erase everything on this Mac") { confirmErase = true }
     }
 
-    private func erase() async {
+    private func erase(keepNodeChain: Bool = false) async {
         erasing = true
         defer { erasing = false }
         do {
-            try await model.erase()
+            try await model.erase(keepNodeChain: keepNodeChain)
             onClose()
         } catch {
             problem = "The wallet could not be erased: \(error)"
@@ -1500,7 +1504,7 @@ struct HowItWorks: View {
             "The node connects to other Zcash nodes on the internet, like every node: they see this Mac's internet address, never your wallets, addresses or balance. Lock it talks to the node on this Mac only, and the node accepts no connections from outside. On this Mac, the node answers only callers holding the secret it writes at each start in Lock it's own folder: Lock it and its light-wallet server. Lock it reads from the node only once it has checked that its own light-wallet server holds the port, never from another program on this Mac.",
             "Blocks from before Canopy (2020) are accepted on checkpoints built into the node, as every Zcash node does; every block since is checked here, proofs and all.",
             "Each version of the node follows the chain up to a fixed block, set by its makers, a few weeks after it comes out. A Lock it update brings the next version, usually the day it is out. Lock it says so two weeks ahead, and two days before the stop it asks you once: may it read from a public server until the update (that server sees this Mac's internet address; payments still leave over Tor), or should Go Max pause? If you allow it, Lock it moves about an hour before the stop and goes back to your own node by itself once the update runs and has caught up. It never switches without your answer.",
-            "It runs while Lock it is open. Its files live in Lock it's own folder, left out of Time Machine; Remove node deletes them. Erase everything removes them too.",
+            "It runs while Lock it is open. Its files live in Lock it's own folder, left out of Time Machine; Remove node deletes them. Erase everything removes them too, unless you choose to keep the node: then only its checked blocks stay (public chain data, nothing of your wallet), and its onion address, logs and settings go.",
             "While it is checking or catching up, the Mac does not fall asleep on its own; up to date, it sleeps as usual. On a MacBook, \"Only sync while plugged in\" (on unless you switch it off) pauses checking and catching up on battery; up to date, the node keeps running on battery. When the node pauses, stops or falls behind, Lock it reads from your server meanwhile and the status line says so; with \"Stay on my node\" on, the wallet waits for the node instead, so no server sees your sync. That includes older blocks your node no longer keeps (a wallet that started long ago): the status line then says \"Older blocks need a server\" until you pick one.",
             "After the first check, a day of new blocks is small. Go Max \u{203A} Data use counts what the node downloaded, keeps, removed after checking and uploaded, on this Mac only. Better on a connection without a data limit; Lock it says so when macOS reports Low Data Mode or a costly connection.",
             "Genuine node (off unless you switch it on): wallets and other nodes that ask over Tor can check that this node is genuine Lock it on a real Mac, signed with Apple's App Attest. Each answer also carries a fingerprint of the chain, which may later help new nodes start faster; nothing uses that yet. Only public chain data is shared. Switching it on contacts Apple once from this Mac's internet address to set up a key; the key is the same in every answer, so answers can be linked to each other, and Apple could link this Mac's internet address to the node's onion address. New address makes a new key (one more contact with Apple).",
