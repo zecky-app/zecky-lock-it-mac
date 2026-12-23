@@ -80,7 +80,7 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   For the copy on the key, first research a route: libfido2's Windows Hello
   path has no largeBlob. Same open format v1 as Mac.
 - **Internal security review, round 1**: one work package at a time, keys
-  and sending first. Its report is published with 1.0. It is not an
+  and sending first. Its report is published with 0.6.0. It is not an
   outside audit.
   - **Mac, report at build 23 (17 Dec): all six P1 rows fixed for build 25**
     (21 Dec, 172 tests green): WP2-01 `cf7678c`, WP2-02 `0780437`, WP1-01
@@ -96,9 +96,12 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   show on the lock screen with the amount and an extra OK button (since
   before build 21; needs check).
 
-## Before 1.0 (target January 2027)
+## Before 0.6.0 (target January 2027)
 
-1.0 is a public, notarized download from zecky.app, next to TestFlight.
+0.6.0 is a public, notarized download from zecky.app, next to TestFlight.
+From 0.6.0 all Zecky apps share one version number, released and fixed
+together (Lock it Mac, Lock it Windows, Rock it Umbrel, Rock it iPhone);
+the node stays Zakura 1.10.2 until a stable Zakura with a later stop is out.
 What it needs (owner, 21 Dec 2026), and nothing more:
 
 1. **Hand checks:** a restore on another Mac, with and without Go Max; the
@@ -114,16 +117,16 @@ What it needs (owner, 21 Dec 2026), and nothing more:
    verify" page on zecky.app, and a BLAKE3-bound release tag (as git-bolt's
    own tags) with one line on that page on how to check it.
 6. **The review report** of round 1, read through for publishing (no
-   addresses, onion names or other private details), published with 1.0.
+   addresses, onion names or other private details), published with 0.6.0.
 7. At release time: the stable Zakura that moves the stop past 3,728,739.
 
-Not needed for 1.0 (owner, 21 Dec 2026): NEW-01 steps 2–4 (no next upgrade
+Not needed for 0.6.0 (owner, 21 Dec 2026): NEW-01 steps 2–4 (no next upgrade
 has a branch ID yet), the engine reproducible from source, the other P3
 wording rows, NEW-04, Zero Indexer, the YubiKey announcement, Windows' 25th
 word, the other apps on NU8, the polish items. The occasional connection
 drop ("Transport became inactive") stays open; the wallet recovers by itself.
 
-## After 1.0
+## After 0.6.0
 
 - **The next network upgrade: how the safety net works (audit NEW-01,
   21 Dec 2026, no code yet).** Today the engine's safety net knows

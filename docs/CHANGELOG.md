@@ -2,6 +2,53 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
+## Build 26 (0.6.0, not released yet)
+
+From 0.6.0 every Zecky app shares one version number, released and fixed
+together: Lock it for Mac, Lock it for Windows, Rock it for Umbrel and Rock
+it for iPhone. The node stays Zakura 1.10.2 until a stable Zakura with a
+later stop is out.
+
+The rest of round 01 of Lock it's own security review (an internal review,
+not an outside audit), and what the hand checks for the download found.
+
+- **Only the disclaimer.** No more "in testing" or "small amounts" lines;
+  the terms say that, like any software, Zecky may contain bugs.
+- **Genuine node is no longer marked experimental.** Still off unless you
+  switch it on; checked with Apple's App Attest in the Developer ID build.
+- **Restore an extra wallet from its birthday block**, as on the first
+  restore screen ("Enter the birthday block instead"), not only from a year.
+- **Stay on my node really stays.** Older blocks your node no longer keeps
+  wait for a server you pick; the home screen says "Older blocks need a
+  server" instead of "Up to date". Waiting for the node, the status line
+  says so, and which server Lock it fell back to when it did (NEW-02).
+- **Erase everything can keep your Go Max node.** Ticked to remove by
+  default; kept, only its checked blocks stay (public chain data), so it
+  does not check history for hours again.
+- **The lock stays closed when its settings can't be read**: an unreadable
+  time lock, keys or address book keep it closed; break the glass starts
+  them over, strict (WP2-05).
+- **Wrong codes count blocks too**, and from the third wrong code Touch ID
+  or your Mac password is asked on every try (WP2-04).
+- **The time lock only counts blocks** from the built-in servers or Go Max;
+  another server is no faster than the clock (WP2-03).
+- **An interrupted handover of the lock** (erasing the wallet that holds
+  it) is finished on the next opening (WP1-03).
+- **Go Max is locked down further:** the node's RPC needs its cookie, and
+  Lock it reads from Go Max and the onion gateway only once its own helper
+  holds the port (WP4-01, WP4-02, NEW-08).
+- **Switches in the Keychain:** sending over Tor, Genuine node and Go Max
+  settings are kept in the Keychain (WP5-01).
+- **Over Tor, payments never go through the server Lock it reads from**
+  (WP5-02); a Tailscale address is used only while Tailscale runs (NEW-03);
+  screen capture stays hidden while a hidden view is open (WP7-01).
+- **How Zecky works says what a server sees**: this Mac's internet address,
+  a transparent address and which payments are looked up (WP5-03).
+- **Acknowledgements** now list Arti, libfido2, libcbor, OpenSSL and URKit
+  (WP6-07).
+- **Engine v4.0.0-zecky.7**, from its published release file, pinned by tag
+  and checksum.
+
 ## Build 25 (0.2.0, 21 Dec 2026)
 
 Fixes from Lock it's own security review (Claude vs Zecky, round 01, report
