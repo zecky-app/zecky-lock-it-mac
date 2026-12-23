@@ -172,7 +172,7 @@ struct GoMaxPage: View {
                     navRow("This computer", detail: "Disk, memory, power") { openCheck() }
                 }
                 if GoMaxNode.isAvailable, node.hasData {
-                    navRow("Genuine node", experimental: true,
+                    navRow("Genuine node",
                            detail: attest.serving ? (GenuineNodes.shared.genuineCount == 0 ? "On · no other nodes yet" : "On · \(GenuineNodes.shared.genuineCount) other node\(GenuineNodes.shared.genuineCount == 1 ? "" : "s")") : "Off",
                            action: onGenuine)
                 }

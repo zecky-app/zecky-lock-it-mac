@@ -1336,7 +1336,7 @@ struct AttestConsentSheet: View {
     ]
 
     var body: some View {
-        SheetScaffold(title: "Genuine node", subtitle: "Experimental. Off unless you switch it on.",
+        SheetScaffold(title: "Genuine node", subtitle: "Off unless you switch it on.",
                       showsClose: false, width: 520, height: 470, onClose: onCancel) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Wallets and other nodes that ask can check that this node is genuine Lock it on a real Mac: Apple's App Attest, the security chip in this Mac, signs its answers. Each answer also carries a fingerprint of the chain, which may later help new nodes start faster.")
@@ -1361,7 +1361,7 @@ struct AttestConsentSheet: View {
     }
 }
 
-/// Settings › Go Max, Advanced box: Genuine node, experimental,
+/// Settings › Go Max: Genuine node, off unless switched on,
 /// as its own card under the node, since every statement comes from it.
 struct GoMaxAttestCard: View {
     @ObservedObject private var maker = AttestedStatementMaker.shared

@@ -1,8 +1,8 @@
-# Attested Go Max statements (experiment)
+# Attested Go Max statements
 
-Status: experimental, from build 7 (Nov 2026) in TestFlight builds too, off
-by default. Settings › Go Max shows it as a card marked Experimental once the
-node has data. The first switch-on shows what is shared, the one contact with
+Status: part of Lock it since build 7 (Nov 2026); no longer marked
+experimental from 1.0. Off by default. Settings › Go Max shows the Genuine
+node row once the node has data. The first switch-on shows what is shared, the one contact with
 Apple, and that statements can be linked to each other; nothing starts
 without that. On a Mac below macOS 27, or one without App Attest (reduced
 security, a virtual machine), the switches are disabled and the card says
@@ -16,7 +16,7 @@ Go Max is open source and reachable over Tor, so anyone can build a changed
 copy that looks the same from outside: one that hides a payment, gives a
 wrong chain, or logs which wallets ask about what. Whoever talks to a node (a
 wallet, a phone, another node) has to trust that it runs the code it claims. The core of
-this experiment is validation: a Go Max node can prove
+this feature is validation: a Go Max node can prove
 
 > genuine Lock it, signed by the Zecky team, on a real Apple device with its
 > security on, gives this answer to your fresh question,
@@ -24,7 +24,7 @@ this experiment is validation: a Go Max node can prove
 and anyone can check that proof without a Zecky server. In Lock it this is
 the "Genuine node" card on the Go Max page.
 
-On top of that, as an experimental feature, each answer carries a
+On top of that, each answer carries a
 fingerprint of the chain at a settled block ("at height H the chain state
 fingerprint is X"). Today a new Go Max node checks every block from the
 start, which takes hours; later it could start from a recent point that many

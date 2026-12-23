@@ -71,7 +71,7 @@ struct ContentView: View {
         .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.screenIsLocked"))) { _ in model.lockNow() }
         .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in model.checkIdle() }
         .frame(minWidth: 680, minHeight: 760)
-        // Genuine node (experimental, every build): answers challenges on
+        // Genuine node (off unless switched on, every build): answers challenges on
         // this Mac when the owner has switched it on.
         .onAppear {
             AttestedStatementMaker.shared.startIfEnabled()
