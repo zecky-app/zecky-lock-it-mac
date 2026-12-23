@@ -27,6 +27,16 @@ enum Birthday {
         return min(NetworkUpgrade.nu7Height - 1, blossomHeight + Int(now.timeIntervalSince(blossomTime) / 75))
     }
 
+    /// A birthday block as typed: spaces, commas, dots and apostrophes count
+    /// as thousands marks. Nil unless it is a whole number from `earliest`
+    /// up to `tip`: a start above the chain would miss every payment.
+    static func typed(_ text: String, tip: Int) -> Int? {
+        let digits = text.filter { !" ,.'’".contains($0) }
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let height = Int(digits), height >= earliest, height <= tip else { return nil }
+        return height
+    }
+
     /// The block to start from for a wallet created in `year`/`month` (1–12).
     static func estimate(year: Int, month: Int, tip: Int, now: Date = Date()) -> Int {
         let target = DateComponents(

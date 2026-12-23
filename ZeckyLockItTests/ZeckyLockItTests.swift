@@ -211,6 +211,23 @@ final class ZeckyLockItTests: XCTestCase {
 
     /// Audit WP1-02: a new wallet's birthday was whatever height the server
     /// said. A height far above what the clock allows is capped.
+    func testATypedBirthdayBlockIsReadAndCheckedForAnExtraWallet() {
+        let tip = 3_706_240
+        XCTAssertEqual(Birthday.typed("3701578", tip: tip), 3_701_578)
+        XCTAssertEqual(Birthday.typed(" 3,701,578 ", tip: tip), 3_701_578)
+        XCTAssertEqual(Birthday.typed("3.701.578", tip: tip), 3_701_578)
+        XCTAssertEqual(Birthday.typed("3'701'578", tip: tip), 3_701_578)
+        XCTAssertEqual(Birthday.typed("\(Birthday.earliest)", tip: tip), Birthday.earliest)
+        XCTAssertEqual(Birthday.typed("\(tip)", tip: tip), tip)
+        XCTAssertNil(Birthday.typed("", tip: tip), "empty is not a block")
+        XCTAssertNil(Birthday.typed("419199", tip: tip), "below Sapling")
+        XCTAssertNil(Birthday.typed("3706241", tip: tip), "above the chain would miss every payment")
+        XCTAssertNil(Birthday.typed("-3701578", tip: tip))
+        XCTAssertNil(Birthday.typed("+3701578", tip: tip))
+        XCTAssertNil(Birthday.typed("37015a8", tip: tip))
+        XCTAssertNil(Birthday.typed("３７０１５７８", tip: tip), "full-width digits are refused")
+    }
+
     func testANewWalletsBirthdayIsNeverAboveWhatTheClockAllows() {
         let now = Date()
         let limit = GoMaxSupport.plausibleMax(at: now)

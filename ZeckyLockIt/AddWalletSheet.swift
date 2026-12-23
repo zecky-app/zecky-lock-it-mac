@@ -14,6 +14,10 @@ struct AddWalletSheet: View {
     @State private var words: [String] = []
     @State private var restoreText = ""
     @State private var year = Calendar.current.component(.year, from: Date())
+    /// Restore: the birthday block typed instead of a year, as on the first
+    /// restore screen.
+    @State private var useBlock = false
+    @State private var block = ""
     /// "I wrote them down" pressed: the three-word check is shown.
     @State private var checking = false
     /// The three words were typed back correctly.
@@ -151,13 +155,24 @@ struct AddWalletSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
             Text("\(restoreWords.count) of 24 words")
                 .font(Theme.text(12)).foregroundStyle(restoreWords.count == 24 ? Theme.green : Theme.muted)
-            HStack {
-                Text("First used in").font(Theme.text(13))
-                Stepper("\(String(year))", value: $year, in: 2018...Calendar.current.component(.year, from: Date()))
-                    .font(Theme.text(13, weight: .medium))
+            if useBlock {
+                HStack {
+                    Text("Birthday block").font(Theme.text(13))
+                    TextField("e.g. 3,701,578", text: $block).textFieldStyle(.roundedBorder).frame(width: 160)
+                }
+                Text("As written under your words. Lock it checks every block from there again, for all wallets on this Mac.")
+                    .font(Theme.text(11)).foregroundStyle(Theme.muted)
+            } else {
+                HStack {
+                    Text("First used in").font(Theme.text(13))
+                    Stepper("\(String(year))", value: $year, in: 2018...Calendar.current.component(.year, from: Date()))
+                        .font(Theme.text(13, weight: .medium))
+                }
+                Text("An earlier year finds everything but takes longer: Lock it then checks every block from that year again, for all wallets on this Mac. Their Zcash stays safe meanwhile.")
+                    .font(Theme.text(11)).foregroundStyle(Theme.muted)
             }
-            Text("An earlier year finds everything but takes longer: Lock it then checks every block from that year again, for all wallets on this Mac. Their Zcash stays safe meanwhile.")
-                .font(Theme.text(11)).foregroundStyle(Theme.muted)
+            Button(useBlock ? "Pick a year instead" : "Enter the birthday block instead") { useBlock.toggle() }
+                .buttonStyle(.link).font(Theme.text(12))
             Text("Does this wallet have a 25th word?").font(Theme.text(13, weight: .semibold)).padding(.top, 4)
             Picker("", selection: $restoreChoice) {
                 Text("No").tag(NewWalletView.Choice.none)
@@ -236,8 +251,20 @@ struct AddWalletSheet: View {
                 let joined = restoreWords.joined(separator: " ")
                 try Mnemonic.validate(joined)
                 phrase = Mnemonic.normalize(joined)
-                let tip = (try? await ChainTip.latest()) ?? Birthday.estimatedTip()
-                birthday = max(Birthday.earliest, Birthday.estimate(year: year, month: 1, tip: tip))
+                if useBlock {
+                    // The chain's height as known; without the network, a rough
+                    // one with room, so a correct birthday is never refused.
+                    let tip = engine.networkHeight > 0 ? engine.networkHeight
+                        : ((try? await ChainTip.latest()) ?? Birthday.estimatedTip() + 5_000)
+                    guard let typed = Birthday.typed(block, tip: tip) else {
+                        problem = "The birthday block must be a whole number from \(Birthday.earliest) up to today's block. Or pick a year instead."
+                        return
+                    }
+                    birthday = typed
+                } else {
+                    let tip = (try? await ChainTip.latest()) ?? Birthday.estimatedTip()
+                    birthday = max(Birthday.earliest, Birthday.estimate(year: year, month: 1, tip: tip))
+                }
             }
             // The same words with a 25th word are another wallet.
             if phrase == main && passphrase == nil { throw AddError.sameAsMain }
