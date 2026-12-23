@@ -6,8 +6,12 @@ Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
 From 0.6.0 every Zecky app shares one version number, released and fixed
 together: Lock it for Mac, Lock it for Windows, Rock it for Umbrel and Rock
-it for iPhone. The node stays Zakura 1.10.2 until a stable Zakura with a
-later stop is out.
+it for iPhone.
+
+- **Go Max runs Zakura 1.11.0** (stable, 23 Dec 2026). Its node follows the
+  chain up to block 3,752,904, about 5 January 2027; Lock it says so two
+  weeks ahead, as before. Same database format as 1.10.2, so an existing
+  node carries on without checking history again.
 
 The rest of round 01 of Lock it's own security review (an internal review,
 not an outside audit), and what the hand checks for the download found.
