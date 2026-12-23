@@ -231,6 +231,20 @@ enum GoMaxSupport {
         phase == .catchingUp && onNode
     }
 
+    /// Older blocks the node no longer has: back to the server from before
+    /// Go Max, unless the owner chose to stay on the node. Then no server
+    /// sees the sync, and the home screen asks the owner to choose one.
+    static func leavesNodeForOlderBlocks(missing: Int?, onNode: Bool, hadServer: Bool, staysOnNode: Bool) -> Bool {
+        missing != nil && onNode && hadServer && !staysOnNode
+    }
+
+    /// The wallet reads from this node, which lacks blocks it still has to
+    /// check: nothing moves until the owner picks a server (seen 23 Dec 2026:
+    /// the home screen said "Up to date" for an hour meanwhile).
+    static func olderBlocksNeedServer(enabled: Bool, onNode: Bool, olderFrom: Int?) -> Bool {
+        enabled && onNode && olderFrom != nil
+    }
+
     /// The owner's answer ("server" or "wait"), kept together with the stop
     /// height it was given for: the next node version asks again.
     static func answer(stored: String?, stopHeight: Int = stopHeight) -> String? {

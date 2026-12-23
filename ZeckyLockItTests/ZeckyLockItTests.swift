@@ -242,6 +242,20 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .catchingUp, onNode: true))
         XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .catchingUp, onNode: false))
         XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .ready, onNode: true))
+    }
+
+    func testOlderBlocksTheNodeLacksNeverLeaveTheNodeWhenTheOwnerStaysOnIt() {
+        // Back to the server from before Go Max, as before.
+        XCTAssertTrue(GoMaxSupport.leavesNodeForOlderBlocks(missing: 3_172_501, onNode: true, hadServer: true, staysOnNode: false))
+        // "Stay on my node": no server sees the sync, not even for older blocks.
+        XCTAssertFalse(GoMaxSupport.leavesNodeForOlderBlocks(missing: 3_172_501, onNode: true, hadServer: true, staysOnNode: true))
+        XCTAssertFalse(GoMaxSupport.leavesNodeForOlderBlocks(missing: nil, onNode: true, hadServer: true, staysOnNode: false))
+        XCTAssertFalse(GoMaxSupport.leavesNodeForOlderBlocks(missing: 3_172_501, onNode: false, hadServer: true, staysOnNode: false))
+        // The home screen asks for a server whenever the node lacks them and Lock it reads from it.
+        XCTAssertTrue(GoMaxSupport.olderBlocksNeedServer(enabled: true, onNode: true, olderFrom: 3_172_501))
+        XCTAssertFalse(GoMaxSupport.olderBlocksNeedServer(enabled: true, onNode: false, olderFrom: 3_172_501))
+        XCTAssertFalse(GoMaxSupport.olderBlocksNeedServer(enabled: true, onNode: true, olderFrom: nil))
+        XCTAssertFalse(GoMaxSupport.olderBlocksNeedServer(enabled: false, onNode: true, olderFrom: 3_172_501))
         XCTAssertFalse(GoMaxSupport.leavesNodeWhileCatchingUp(phase: .syncing, onNode: true))
     }
 

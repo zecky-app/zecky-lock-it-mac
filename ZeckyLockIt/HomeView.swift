@@ -270,6 +270,18 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                             .help(failedDetail)
+                        } else if goMax.olderBlocksNeedServer {
+                            Button { model.openNetworkSettings() } label: {
+                                HStack(spacing: 4) {
+                                    Text("Older blocks need a server")
+                                    Text("· Choose one").fontWeight(.semibold)
+                                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                                }
+                                .font(Theme.text(12)).foregroundStyle(Theme.gold)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Your node keeps only recent blocks. A wallet here still has older ones to check; Lock it waits until you pick a server.")
                         } else {
                             Button { model.sheet = .sync } label: {
                                 Text(goMax.onPublicUntilUpdate ? "Using a public server until your node update"

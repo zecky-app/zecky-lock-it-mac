@@ -336,6 +336,12 @@ final class GoMaxNode: ObservableObject {
     /// Whether Lock it reads the chain from the node on this Mac right now.
     var readsFromNode: Bool { onNode }
 
+    /// Older blocks to check that this node does not have, while Lock it
+    /// reads from it: the home screen asks for a server.
+    var olderBlocksNeedServer: Bool {
+        GoMaxSupport.olderBlocksNeedServer(enabled: enabled, onNode: onNode, olderFrom: olderFrom)
+    }
+
     /// The server Lock it would go back to.
     var fallbackServer: String {
         (Self.previousServer ?? Server.defaultHost).split(separator: ":").first.map(String.init) ?? Server.defaultHost
@@ -1038,7 +1044,8 @@ final class GoMaxNode: ObservableObject {
             missing = await missingOlderBlock(nodeBlocks: fresh.blocks)
             olderFrom = missing
         }
-        if let missing, onNode, Self.previousServer != nil {
+        if GoMaxSupport.leavesNodeForOlderBlocks(missing: missing, onNode: onNode,
+                                                  hadServer: Self.previousServer != nil, staysOnNode: staysOnNode) {
             await restoreServer()
             olderFrom = missing
             return
