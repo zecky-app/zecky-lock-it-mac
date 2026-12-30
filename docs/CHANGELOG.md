@@ -26,6 +26,10 @@ not an outside audit), and what the hand checks for the download found.
   wait for a server you pick; the home screen says "Older blocks need a
   server" instead of "Up to date". Waiting for the node, the status line
   says so, and which server Lock it fell back to when it did (NEW-02).
+- **No false alarm while Go Max catches up.** With Stay on my node, the
+  home screen said "Can't reach Go Max · Choose another server" while the
+  wallet was only waiting for the node; it now says "Waiting for your node
+  to catch up".
 - **Erase everything can keep your Go Max node.** Ticked to remove by
   default; kept, only its checked blocks stay (public chain data), so it
   does not check history for hours again.

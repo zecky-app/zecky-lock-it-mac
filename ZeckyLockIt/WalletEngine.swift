@@ -403,17 +403,15 @@ final class WalletEngine: ObservableObject {
     @Published private(set) var droppedSince: Date?
 
     /// True when the server has not answered for 30 seconds, or the engine
-    /// reported a connection error.
+    /// reported a connection error; never while the sync waits on purpose
+    /// for Lock it's own node (see GoMaxSupport.serverUnreachable).
     func serverUnreachable(now: Date = Date()) -> Bool {
-        if let since = connectingSince, now.timeIntervalSince(since) > 30 { return true }
-        // A dropped connection retries by itself; only after 3 minutes
-        // without progress is another server suggested.
-        if let since = droppedSince { return now.timeIntervalSince(since) > SyncMath.droppedPatience }
-        if case .failed(let text) = status {
-            let t = text.lowercased()
-            return ["unavailable", "timed out", "timeout", "connect", "grpc", "network", "deadline", "unreachable", "refused"].contains { t.contains($0) }
-        }
-        return false
+        var failure: String?
+        if case .failed(let text) = status { failure = text }
+        return GoMaxSupport.serverUnreachable(waitingForOwnNode: waitingForOwnNode,
+                                              connectingFor: connectingSince.map { now.timeIntervalSince($0) },
+                                              droppedFor: droppedSince.map { now.timeIntervalSince($0) },
+                                              failure: failure)
     }
     @Published private(set) var spendable: Int64 = 0
     @Published private(set) var total: Int64 = 0

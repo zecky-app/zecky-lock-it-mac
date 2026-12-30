@@ -255,6 +255,25 @@ enum GoMaxSupport {
         enabled && onNode && olderFrom != nil
     }
 
+    /// Whether the server counts as unreachable. Waiting on purpose for Lock
+    /// it's own Zaino (Go Max starting or catching up) contacts nothing, so
+    /// nothing is unreachable then (seen 30 Dec 2026: "Can't reach Go Max ·
+    /// Choose another server" while the wallet waited, as "Stay on my node"
+    /// promises). Otherwise: 30 seconds connecting, a dropped connection
+    /// without progress past its patience, or a connection error.
+    static func serverUnreachable(waitingForOwnNode: Bool, connectingFor: TimeInterval?,
+                                  droppedFor: TimeInterval?, failure: String?) -> Bool {
+        if waitingForOwnNode { return false }
+        if let seconds = connectingFor, seconds > 30 { return true }
+        // A dropped connection retries by itself; only after 3 minutes
+        // without progress is another server suggested.
+        if let seconds = droppedFor { return seconds > SyncMath.droppedPatience }
+        if let text = failure?.lowercased() {
+            return ["unavailable", "timed out", "timeout", "connect", "grpc", "network", "deadline", "unreachable", "refused"].contains { text.contains($0) }
+        }
+        return false
+    }
+
     /// The owner's answer ("server" or "wait"), kept together with the stop
     /// height it was given for: the next node version asks again.
     static func answer(stored: String?, stopHeight: Int = stopHeight) -> String? {

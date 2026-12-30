@@ -254,6 +254,20 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(removed.isSuperset(of: ["arti", "logs", "genuine-nodes.json"]))
     }
 
+    func testWaitingForTheOwnNodeNeverCountsAsUnreachable() {
+        // Go Max catching up: the wallet waits on purpose and contacts nothing.
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: true, connectingFor: 600, droppedFor: nil, failure: nil))
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: true, connectingFor: nil, droppedFor: 600, failure: "connect: refused"))
+        // Not waiting: the same signals still count, as before.
+        XCTAssertTrue(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: 31, droppedFor: nil, failure: nil))
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: 29, droppedFor: nil, failure: nil))
+        XCTAssertTrue(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: nil, droppedFor: SyncMath.droppedPatience + 1, failure: nil))
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: nil, droppedFor: 60, failure: nil))
+        XCTAssertTrue(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: nil, droppedFor: nil, failure: "Deadline exceeded"))
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: nil, droppedFor: nil, failure: "Invalid memo"))
+        XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: false, connectingFor: nil, droppedFor: nil, failure: nil))
+    }
+
     func testOlderBlocksTheNodeLacksNeverLeaveTheNodeWhenTheOwnerStaysOnIt() {
         // Back to the server from before Go Max, as before.
         XCTAssertTrue(GoMaxSupport.leavesNodeForOlderBlocks(missing: 3_172_501, onNode: true, hadServer: true, staysOnNode: false))

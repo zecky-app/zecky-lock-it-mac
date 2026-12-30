@@ -286,7 +286,7 @@ struct HomeView: View {
                             Button { model.sheet = .sync } label: {
                                 Text(goMax.onPublicUntilUpdate ? "Using a public server until your node update"
                                      : goMax.fellBackTo.map { "Reading from \($0) while your node is paused" }
-                                     ?? (engine.waitingForOwnNode && goMax.staysOnNode && goMax.enabled ? "Waiting for your node" : statusText))
+                                     ?? (engine.waitingForOwnNode && goMax.staysOnNode && goMax.enabled ? "Waiting for your node to catch up" : statusText))
                                     .font(Theme.text(12)).foregroundStyle(nodeQuiet ? Theme.gold : Theme.muted).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
