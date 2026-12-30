@@ -254,6 +254,36 @@ final class ZeckyLockItTests: XCTestCase {
         XCTAssertTrue(removed.isSuperset(of: ["arti", "logs", "genuine-nodes.json"]))
     }
 
+    func testALaggingNodeDoesNotMoveTheStopDateLater() {
+        let now = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(identifier: "UTC"),
+                                 year: 2026, month: 12, day: 30, hour: 8).date!
+        let tip = Birthday.estimatedTip(now: now)
+        let twoDaysAgo = now.addingTimeInterval(-2 * 86_400)
+        let rememberedHeight = tip - 2 * 3_456
+        // 45 hours behind, no server: the node's blocks lag, the remembered height moved on by the clock counts.
+        let lagging = tip - 45 * 144
+        XCTAssertTrue(GoMaxSupport.nodeLags(nodeBlocks: lagging, verificationProgress: 0.998, walletNetwork: 0))
+        let judged = GoMaxSupport.judgedHeight(live: lagging, liveLags: true, remembered: rememberedHeight, rememberedAt: twoDaysAgo, now: now)
+        XCTAssertEqual(GoMaxSupport.blocksLeft(reported: judged.height, seenAt: judged.seenAt, now: now),
+                       GoMaxSupport.blocksLeft(reported: tip, seenAt: nil, now: now))
+        XCTAssertEqual(GoMaxSupport.state(reported: judged.height, seenAt: judged.seenAt, now: now),
+                       GoMaxSupport.state(reported: tip, seenAt: nil, now: now))
+        // Before the fix the lagging node counted, about 45 hours of blocks later.
+        XCTAssertNotEqual(GoMaxSupport.blocksLeft(reported: lagging, seenAt: nil, now: now),
+                          GoMaxSupport.blocksLeft(reported: tip, seenAt: nil, now: now))
+        // Its blocks never replace the remembered height either.
+        XCTAssertFalse(GoMaxSupport.remembers(live: rememberedHeight + 100, liveLags: true, trusted: rememberedHeight, now: now))
+        XCTAssertTrue(GoMaxSupport.remembers(live: tip, liveLags: false, trusted: rememberedHeight, now: now))
+        // At the tip, or with a server ahead of the node, the live height counts as before.
+        XCTAssertFalse(GoMaxSupport.nodeLags(nodeBlocks: tip, verificationProgress: 0.9999, walletNetwork: 0))
+        XCTAssertFalse(GoMaxSupport.nodeLags(nodeBlocks: lagging, verificationProgress: 0.998, walletNetwork: tip))
+        XCTAssertEqual(GoMaxSupport.judgedHeight(live: tip, liveLags: false, remembered: rememberedHeight, rememberedAt: twoDaysAgo, now: now).height, tip)
+        // A lagging node that already passed the remembered height, moved on, still counts.
+        XCTAssertEqual(GoMaxSupport.judgedHeight(live: tip + 10, liveLags: true, remembered: rememberedHeight, rememberedAt: twoDaysAgo, now: now).height, tip + 10)
+        // Nothing live: the remembered height, as before.
+        XCTAssertEqual(GoMaxSupport.judgedHeight(live: 0, liveLags: false, remembered: rememberedHeight, rememberedAt: twoDaysAgo, now: now).height, rememberedHeight)
+    }
+
     func testWaitingForTheOwnNodeNeverCountsAsUnreachable() {
         // Go Max catching up: the wallet waits on purpose and contacts nothing.
         XCTAssertFalse(GoMaxSupport.serverUnreachable(waitingForOwnNode: true, connectingFor: 600, droppedFor: nil, failure: nil))

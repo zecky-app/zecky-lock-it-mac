@@ -296,6 +296,13 @@ final class GoMaxNode: ObservableObject {
                                           verificationProgress: info.verificationProgress, walletNetwork: wallet)
     }
 
+    /// The live height is only the node's own blocks while it catches up.
+    private var liveLags: Bool {
+        guard zakura?.isRunning == true, let info else { return false }
+        return GoMaxSupport.nodeLags(nodeBlocks: info.blocks, verificationProgress: info.verificationProgress,
+                                     walletNetwork: engine?.networkHeight ?? 0)
+    }
+
     /// Remembered across restarts (a public number, nothing about a wallet),
     /// so the stop is recognised when the node can no longer say it itself.
     private func rememberHeight() {
@@ -304,7 +311,7 @@ final class GoMaxNode: ObservableObject {
         let seen = UserDefaults.standard.double(forKey: Self.lastHeightTimeKey)
         // A height remembered from a guess (older builds) is replaced, not kept.
         let trusted = GoMaxSupport.trustedRemembered(height: remembered, seenAt: seen > 0 ? Date(timeIntervalSince1970: seen) : nil, now: Date())
-        guard live <= GoMaxSupport.plausibleMax(at: Date()), live > trusted else { return }
+        guard GoMaxSupport.remembers(live: live, liveLags: liveLags, trusted: trusted, now: Date()) else { return }
         UserDefaults.standard.set(live, forKey: Self.lastHeightKey)
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastHeightTimeKey)
     }
@@ -324,13 +331,12 @@ final class GoMaxNode: ObservableObject {
 
     /// The newest height and when it was seen (nil: just now), for the stop.
     private var reported: (height: Int, seenAt: Date?) {
-        let live = liveHeight
-        if live > 0 { return (live, nil) }
         let seen = UserDefaults.standard.double(forKey: Self.lastHeightTimeKey)
         let seenAt = seen > 0 ? Date(timeIntervalSince1970: seen) : nil
         let remembered = GoMaxSupport.trustedRemembered(height: UserDefaults.standard.integer(forKey: Self.lastHeightKey),
                                                         seenAt: seenAt, now: Date())
-        return (remembered, seenAt)
+        return GoMaxSupport.judgedHeight(live: liveHeight, liveLags: liveLags, remembered: remembered,
+                                         rememberedAt: seenAt, now: Date())
     }
 
     /// Whether Lock it reads the chain from the node on this Mac right now.

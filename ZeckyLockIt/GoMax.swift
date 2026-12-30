@@ -335,6 +335,38 @@ enum GoMaxSupport {
         return height <= plausibleMax(at: seenAt ?? now) ? height : 0
     }
 
+    /// The node's own blocks are only a lower bound for the network while it
+    /// catches up and no server told Lock it more (seen 30 Dec 2026: 45 hours
+    /// behind with Stay on my node, the stop showed as "before Jan 7" instead
+    /// of Jan 5).
+    static func nodeLags(nodeBlocks: Int, verificationProgress: Double, walletNetwork: Int) -> Bool {
+        verificationProgress < 0.999 && walletNetwork <= nodeBlocks
+    }
+
+    /// A remembered height moved on by the clock, one block per
+    /// `blockSeconds`, never above what the clock allows; 0 without one.
+    static func projected(remembered: Int, seenAt: Date?, now: Date) -> Int {
+        guard remembered > 0 else { return 0 }
+        let elapsed = seenAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
+        return min(remembered + Int(elapsed / blockSeconds), plausibleMax(at: now))
+    }
+
+    /// The height the stop is judged by, and when it was seen (nil: just
+    /// now). A lagging node does not hold the date back: the remembered
+    /// height, moved on by the clock, counts when it is ahead.
+    static func judgedHeight(live: Int, liveLags: Bool, remembered: Int, rememberedAt: Date?, now: Date) -> (height: Int, seenAt: Date?) {
+        guard live > 0 else { return (remembered, rememberedAt) }
+        guard liveLags else { return (live, nil) }
+        return live >= projected(remembered: remembered, seenAt: rememberedAt, now: now) ? (live, nil) : (remembered, rememberedAt)
+    }
+
+    /// Whether a live height replaces the remembered one. A lagging node's
+    /// blocks never do: they would restart the clock from a height that is
+    /// behind.
+    static func remembers(live: Int, liveLags: Bool, trusted: Int, now: Date) -> Bool {
+        !liveLags && live <= plausibleMax(at: now) && live > trusted
+    }
+
     /// "Dec 5", in this Mac's time zone.
     static func dateText(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.abbreviated).day())

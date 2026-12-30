@@ -30,6 +30,11 @@ not an outside audit), and what the hand checks for the download found.
   home screen said "Can't reach Go Max · Choose another server" while the
   wallet was only waiting for the node; it now says "Waiting for your node
   to catch up".
+- **The node update date no longer slips while Go Max catches up.** After a
+  long sleep the Go Max page showed the next Zakura as expected about two
+  days late (Jan 7 instead of Jan 5); the questions before the stop could
+  come late too. Lock it now counts from the last network height it knew,
+  moved on by the clock.
 - **Erase everything can keep your Go Max node.** Ticked to remove by
   default; kept, only its checked blocks stay (public chain data), so it
   does not check history for hours again.
