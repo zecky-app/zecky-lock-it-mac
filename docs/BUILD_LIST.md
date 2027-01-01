@@ -59,10 +59,11 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
   - NU8 phase 1 (height quorum) stays off: the engine knows NU8 now.
   - Post-quantum transparent addresses (Bonsai, ZIP 333): not built in;
     a later feature.
-- **Zakura's next stop: block 3,752,904, around 5 Jan 2027.** Lock it runs
-  1.11.0 (stable 23 Dec, commit `5f141638`) from build 26; builds 24 and 25
-  ran 1.10.2 (stop 3,728,739, around 29 Dec). 1.10.3 was a pre-release only.
-  Same database format (35), so a node carries on in place.
+- **Zakura's next stop: block 3,773,636, around 11 Jan 2027.** Lock it runs
+  1.11.1 (stable 1 Jan 2027, commit `283392b4`) from build 27; build 26 ran
+  1.11.0 (stop 3,752,904, around 5 Jan); builds 24 and 25 ran 1.10.2 (stop
+  3,728,739, around 29 Dec). 1.10.3 was a pre-release only. 1.11.1 upgrades
+  the database in place to format 35.1.0, without checking history again.
 - **Reproducible helpers** (issue #10): zakurad, zainod and arti. Found and
   fixed 11 Dec: Apple's linker put the build folder's path length into the
   program's ID (LC_UUID), so a rebuild in another folder differed by 48
@@ -214,6 +215,7 @@ own tests had not caught:
 
 | Build | zakurad | zainod | arti | Xcode | macOS | FIDO (cmake / perl / pkg-config) |
 |---|---|---|---|---|---|---|
+| 27 (1 Jan 2027, 0.6.1) | Zakura 1.11.1 `283392b4`, rustc 1.100.1, two folders (`~/zecky-build-27a`, `-27b`): same file `12d1197e…` | as 24 | as 24 | 27.3 (27C47) | 27.3.1 (26C91) | needs check |
 | 26 (23 Dec 2026, 0.6.0) | Zakura 1.11.0 `5f141638`, rustc 1.100.1, two folders (`~/zecky-build-26a`, `-26b`): same file `01c404ab…` | as 24 | as 24 | 27.3 (27C47) | 27.2.1 (26B131) | needs check |
 | 24 (19 Dec 2026) | Zakura 1.10.2 `7df154ad`, rustc 1.100.1, two folders (`~/zecky-build-24c`, `-24d`): same file `4a480c81…` | Zaino 0.12.0 `daf93adb` + 3 patches (macOS build, side tips, subtree roots), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time, two folders (`~/zecky-build-24a`, `-24b`): same file `86cf88de…` | 2.9.0 (crates.io, sha256 `b82ab070…`), rustc 1.100.0, two folders (`~/zecky-build-24e`, `-24f`): same file `bc7271ca…` | 27.3 (27C47) | needs check | needs check |
 | 23 (17 Dec 2026) | Zakura 1.10.0, rustc 1.100.1, rebuilt under Xcode 27.3, two folders of different length: same file `19c8b58a…` | Zaino 0.12.0 `daf93adb` + 2 patches (macOS build, side tips), rustc 1.96.0, `SOURCE_DATE_EPOCH` = commit time (mimalloc wrote the build time; without it two folders differed), two folders: same file `048c3981…` | 2.8.0, rustc 1.100.0, rebuilt, two folders: same file `9acf17fd…` | 27.3 (27C47); the 27.2 pins no longer match (owner, 17 Dec) | needs check | needs check |

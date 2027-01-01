@@ -2,7 +2,23 @@
 
 Plain-words notes on what changed in Zecky Lock it for Mac, newest first.
 
-## Build 26 (0.6.0, not released yet)
+## Build 27 (0.6.1, not released yet)
+
+- **Go Max runs Zakura 1.11.1** (stable, 1 Jan 2027). Its node follows the
+  chain up to block 3,773,636, about 11 January 2027. An existing node
+  upgrades its database in place (format 35.1.0) without checking history
+  again.
+- **No false alarm while Go Max catches up.** With Stay on my node, the
+  home screen said "Can't reach Go Max · Choose another server" while the
+  wallet was only waiting for the node; it now says "Waiting for your node
+  to catch up".
+- **The node update date no longer slips while Go Max catches up.** After a
+  long sleep the Go Max page showed the next Zakura as expected about two
+  days late (Jan 7 instead of Jan 5); the questions before the stop could
+  come late too. Lock it now counts from the last network height it knew,
+  moved on by the clock.
+
+## Build 26 (0.6.0, 23 Dec 2026)
 
 From 0.6.0 every Zecky app shares one version number, released and fixed
 together: Lock it for Mac, Lock it for Windows, Rock it for Umbrel and Rock
@@ -26,15 +42,6 @@ not an outside audit), and what the hand checks for the download found.
   wait for a server you pick; the home screen says "Older blocks need a
   server" instead of "Up to date". Waiting for the node, the status line
   says so, and which server Lock it fell back to when it did (NEW-02).
-- **No false alarm while Go Max catches up.** With Stay on my node, the
-  home screen said "Can't reach Go Max · Choose another server" while the
-  wallet was only waiting for the node; it now says "Waiting for your node
-  to catch up".
-- **The node update date no longer slips while Go Max catches up.** After a
-  long sleep the Go Max page showed the next Zakura as expected about two
-  days late (Jan 7 instead of Jan 5); the questions before the stop could
-  come late too. Lock it now counts from the last network height it knew,
-  moved on by the clock.
 - **Erase everything can keep your Go Max node.** Ticked to remove by
   default; kept, only its checked blocks stay (public chain data), so it
   does not check history for hours again.
