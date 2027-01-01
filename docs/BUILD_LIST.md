@@ -100,6 +100,9 @@ what changed per build is in [CHANGELOG.md](CHANGELOG.md).
 ## Before 0.6.0 (target January 2027)
 
 0.6.0 is a public, notarized download from zecky.app, next to TestFlight.
+(1 Jan 2027: 0.6.0 reached TestFlight only, as build 26 on 23 Dec 2026;
+notarization is still blocked at Apple. The public download comes with the
+first notarized build, now 0.6.1 build 27.)
 From 0.6.0 all Zecky apps share one version number, released and fixed
 together (Lock it Mac, Lock it Windows, Rock it Umbrel, Rock it iPhone);
 Go Max runs Zakura 1.11.0 (stable 23 Dec 2026, stop 3,752,904, about 5 Jan).
